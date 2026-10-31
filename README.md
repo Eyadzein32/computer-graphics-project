@@ -23,7 +23,7 @@ Build output (`build/`, `.vs/`, `x64/`, `Debug/`, `Release/`, `.exe`) is ignored
 3. Wait for "CMake generation finished" (the first time it downloads GLFW, GLAD and GLM, needs internet).
 4. Pick **ComputerGraphicsProject.exe** in the green Run dropdown and press **F5**.
 
-You should see a window with a rotating colored cube. Press **ESC** to close.
+If it builds and runs without errors, your setup is working. `src/main.cpp` is an empty placeholder: replace it with your own code.
 
 **Command line (any OS):**
 ```bash
@@ -35,7 +35,7 @@ cmake --build build
 ## Where to add code
 
 - New `.cpp` files in `src/` are picked up automatically (re-run CMake / save CMakeLists.txt in VS).
-- Shaders in `shaders/` are loaded with `Shader shader("name.vert", "name.frag");`
+- Put shaders in `shaders/`. The `SHADER_DIR` path points to this folder, e.g. `std::string(SHADER_DIR) + "player.vert"`.
 - Load assets using the `ASSET_DIR` path, e.g. `std::string(ASSET_DIR) + "textures/wood.png"`.
 
 ## First-time setup (each teammate)
