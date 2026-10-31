@@ -10,10 +10,33 @@ Team repo for our Computer Graphics course project (OpenGL / C++).
 | `include/`  | `.h` / `.hpp` headers                             |
 | `shaders/`  | GLSL shaders (`.vert`, `.frag`, `.glsl`)          |
 | `assets/`   | Textures, models, fonts, sounds                   |
-| `libs/`     | Third-party libraries (GLFW, GLAD, GLM, stb...)   |
+| `libs/`     | Extra libraries you add later (e.g. stb_image)    |
 | `docs/`     | Report, screenshots, notes                        |
 
 Build output (`build/`, `.vs/`, `x64/`, `Debug/`, `Release/`, `.exe`) is ignored and never pushed.
+
+## Build and run
+
+**Visual Studio 2022 (Windows):**
+1. Install Visual Studio 2022 with the **"Desktop development with C++"** workload (it includes CMake).
+2. **File → Open → Folder...** and pick this repo folder.
+3. Wait for "CMake generation finished" (the first time it downloads GLFW, GLAD and GLM, needs internet).
+4. Pick **ComputerGraphicsProject.exe** in the green Run dropdown and press **F5**.
+
+You should see a window with a rotating colored cube. Press **ESC** to close.
+
+**Command line (any OS):**
+```bash
+cmake -S . -B build
+cmake --build build
+./build/ComputerGraphicsProject      # Windows: build\Debug\ComputerGraphicsProject.exe
+```
+
+## Where to add code
+
+- New `.cpp` files in `src/` are picked up automatically (re-run CMake / save CMakeLists.txt in VS).
+- Shaders in `shaders/` are loaded with `Shader shader("name.vert", "name.frag");`
+- Load assets using the `ASSET_DIR` path, e.g. `std::string(ASSET_DIR) + "textures/wood.png"`.
 
 ## First-time setup (each teammate)
 
