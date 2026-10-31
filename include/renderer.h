@@ -3,7 +3,7 @@
 //  * Hello Triangle   : every basic shape (rectangle, circle, triangle) is stored ONCE
 //                       on the GPU in its own VAO + VBO (the rectangle also uses an EBO).
 //  * Shaders          : one shader program; colour, texture and effects are uniforms.
-//  * Textures         : glGenTextures / glTexParameteri / glTexImage2D / glGenerateMipmap.
+//  * Textures         : loadTexture() with stb_image (image files are added later as assets).
 //  * Transformations  : each draw call gets a glm "model" matrix (translate/rotate/scale).
 //  * Coordinate Sys.  : projection = glm::ortho(0, 1280, 0, 720) so 1 unit = 1 pixel,
 //                       view = camera (identity unless we move the camera).
@@ -24,6 +24,10 @@
 #include <glad/glad.h>
 #include "shader.h"
 #include "font_data.h"
+
+#define STB_IMAGE_IMPLEMENTATION   // like learnopengl: this turns stb_image.h into code (do it only once)
+#include "stb_image.h"
+#include <iostream>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <vector>
@@ -31,7 +35,7 @@
 #include <cmath>
 
 // ------------------------------------------------------------------ shaders
-static const char* vertexShaderSource = R"(
+const char* vertexShaderSource = R"(
 #version 430 core
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec2 aTexCoord;
@@ -50,7 +54,7 @@ void main()
 }
 )";
 
-static const char* fragmentShaderSource = R"(
+const char* fragmentShaderSource = R"(
 #version 430 core
 out vec4 FragColor;
 
@@ -90,105 +94,64 @@ inline glm::vec4 rgb(unsigned int hex, float alpha = 1.0f) {
 enum TextAlign { ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT };
 
 // ------------------------------------------------------------------ renderer state
-static Shader shader;
-static unsigned int quadVAO, quadVBO, quadEBO;
-static unsigned int circleVAO, circleVBO;
-static unsigned int triangleVAO, triangleVBO;
-static unsigned int polyVAO, polyVBO;          // for custom shapes whose points change
-static const int CIRCLE_SEGMENTS = 48;
-static const int MAX_POLY_POINTS = 64;
-static unsigned int fontTexture, sandTexture, stoneTexture, papyrusTexture;
+Shader shader;
+unsigned int quadVAO, quadVBO, quadEBO;
+unsigned int circleVAO, circleVBO;
+unsigned int triangleVAO, triangleVBO;
+unsigned int polyVAO, polyVBO;          // for custom shapes whose points change
+const int CIRCLE_SEGMENTS = 48;
+const int MAX_POLY_POINTS = 64;
+unsigned int fontTexture;
 
 // tells OpenGL how our vertex data is laid out: 3 floats position + 2 floats texture coords
-static void setVertexAttributes() {
+void setVertexAttributes() {
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 }
 
-// creates a texture from raw RGBA pixels (same steps as the learnopengl Textures chapter)
-static unsigned int createTexture(int width, int height, const unsigned char* data, bool repeat) {
-    unsigned int texture;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-    glGenerateMipmap(GL_TEXTURE_2D);
-    return texture;
-}
+// loads an image file (png/jpg) as a texture - same function as learnopengl.com
+// (Textures chapter / "loadTexture" in later chapters), using stb_image like our lab template.
+// ASSETS ADDED LATER: put the image files in assets/textures/ and load them in initRenderer, e.g.
+//     sandTexture = loadTexture((std::string(ASSET_DIR) + "textures/sand.png").c_str());
+unsigned int loadTexture(const char* path)
+{
+    unsigned int textureID;
+    glGenTextures(1, &textureID);
 
-// ---- procedural textures: we generate the pixels in code instead of loading image
-// ---- files, because only .h/.cpp files are submitted.
-static float noiseHash(int x, int y, int seed) {
-    unsigned int h = (unsigned int)x * 374761393u + (unsigned int)y * 668265263u + (unsigned int)seed * 2246822519u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
-}
-static float smoothNoise(float x, float y, int period, int seed) {   // value noise that tiles every 'period'
-    int x0 = (int)floorf(x), y0 = (int)floorf(y);
-    float fx = x - x0, fy = y - y0;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    int x1 = x0 + 1, y1 = y0 + 1;
-    x0 = ((x0 % period) + period) % period; x1 = ((x1 % period) + period) % period;
-    y0 = ((y0 % period) + period) % period; y1 = ((y1 % period) + period) % period;
-    float a = noiseHash(x0, y0, seed), b = noiseHash(x1, y0, seed);
-    float c = noiseHash(x0, y1, seed), d = noiseHash(x1, y1, seed);
-    float top = a + (b - a) * fx, bottom = c + (d - c) * fx;
-    return top + (bottom - top) * fy;
-}
-static float layeredNoise(float x, float y, int period, int seed) {
-    float sum = 0, amp = 0.5f, freq = 1;
-    for (int i = 0; i < 4; i++) {
-        sum += amp * smoothNoise(x * freq, y * freq, period * (int)freq, seed + i);
-        amp *= 0.5f; freq *= 2;
+    int width, height, nrComponents;
+    unsigned char* data = stbi_load(path, &width, &height, &nrComponents, 0);
+    if (data)
+    {
+        GLenum format = GL_RGB;
+        if (nrComponents == 1) format = GL_RED;
+        else if (nrComponents == 3) format = GL_RGB;
+        else if (nrComponents == 4) format = GL_RGBA;
+
+        glBindTexture(GL_TEXTURE_2D, textureID);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+        glGenerateMipmap(GL_TEXTURE_2D);
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        stbi_image_free(data);
     }
-    return sum;
-}
-static void setPixel(std::vector<unsigned char>& px, int i, float r, float g, float b) {
-    px[i * 4 + 0] = (unsigned char)(255 * glm::clamp(r, 0.0f, 1.0f));
-    px[i * 4 + 1] = (unsigned char)(255 * glm::clamp(g, 0.0f, 1.0f));
-    px[i * 4 + 2] = (unsigned char)(255 * glm::clamp(b, 0.0f, 1.0f));
-    px[i * 4 + 3] = 255;
-}
-static void createProceduralTextures() {
-    const int N = 128;
-    std::vector<unsigned char> px(N * N * 4);
-    // sand: soft noise + a few light/dark grains
-    for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) {
-            float v = 0.82f + layeredNoise(x / 16.0f, y / 16.0f, 8, 11) * 0.25f;
-            float grain = noiseHash(x, y, 99);
-            if (grain > 0.93f) v += 0.08f;
-            if (grain < 0.05f) v -= 0.06f;
-            setPixel(px, y * N + x, v, v * 0.97f, v * 0.92f);
-        }
-    sandTexture = createTexture(N, N, px.data(), true);
-    // stone blocks: noise + darker mortar lines
-    for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) {
-            int offset = ((y / 32) % 2) * 32;
-            bool mortar = (y % 32) < 2 || ((x + offset) % 64) < 2;
-            float v = mortar ? 0.62f : 0.85f + layeredNoise(x / 12.0f, y / 12.0f, 10, 5) * 0.2f;
-            setPixel(px, y * N + x, v, v * 0.96f, v * 0.9f);
-        }
-    stoneTexture = createTexture(N, N, px.data(), true);
-    // papyrus / paper: horizontal and vertical fibres
-    for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) {
-            float v = 0.86f + 0.08f * smoothNoise(x / 2.0f, y / 24.0f, 64, 21) + 0.06f * smoothNoise(x / 24.0f, y / 2.0f, 64, 22)
-                    - 0.05f * layeredNoise(x / 20.0f, y / 20.0f, 6, 3);
-            setPixel(px, y * N + x, v, v * 0.95f, v * 0.85f);
-        }
-    papyrusTexture = createTexture(N, N, px.data(), true);
+    else
+    {
+        std::cout << "Texture failed to load at path: " << path << std::endl;
+        stbi_image_free(data);
+    }
+    return textureID;
 }
 
-// font texture: the letters are stored (compressed) in font_data.h
-static void createFontTexture() {
+// TEMPORARY font until the font asset is added later (learnopengl "Text Rendering" uses
+// FreeType + a .ttf file). For now the letters are stored (compressed) in font_data.h
+// and uploaded as a texture with the usual Textures-chapter steps.
+void createFontTexture() {
     int w = FONT_CELL_W * FONT_COLS, h = FONT_CELL_H * FONT_ROWS;
     std::vector<unsigned char> px((size_t)w * h * 4, 255);
     size_t p = 0;
@@ -201,7 +164,15 @@ static void createFontTexture() {
         }
     }
     for (; p < (size_t)w * h; p++) px[p * 4 + 3] = 0;
-    fontTexture = createTexture(w, h, px.data(), false);
+
+    glGenTextures(1, &fontTexture);
+    glBindTexture(GL_TEXTURE_2D, fontTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 }
 
 // ------------------------------------------------------------------ setup
@@ -266,13 +237,14 @@ void initRenderer(float screenWidth, float screenHeight) {
     glBindVertexArray(0);
 
     createFontTexture();
-    createProceduralTextures();
 
     // blending so colours with alpha < 1 are see-through
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     // Coordinate Systems: orthographic projection, 1 unit = 1 pixel, (0,0) bottom-left
+    stbi_set_flip_vertically_on_load(true);   // images are stored top-down, OpenGL wants bottom-up
+
     shader.use();
     shader.setInt("texture1", 0);
     shader.setMat4("projection", glm::ortho(0.0f, screenWidth, 0.0f, screenHeight, -1.0f, 1.0f));
@@ -299,7 +271,7 @@ void setGrayscale(bool on) { shader.setBool("grayscale", on); }
 // sets the uniforms for one object and draws one of the unit shapes
 enum ShapeType { SHAPE_QUAD, SHAPE_CIRCLE, SHAPE_TRIANGLE };
 
-static void drawShape(ShapeType shape, const glm::mat4& model, const glm::vec4& color,
+void drawShape(ShapeType shape, const glm::mat4& model, const glm::vec4& color,
                       unsigned int texture = 0, glm::vec4 texRect = glm::vec4(0, 0, 1, 1),
                       bool gradient = false, glm::vec4 color2 = glm::vec4(0)) {
     shader.setMat4("model", model);
@@ -325,7 +297,7 @@ static void drawShape(ShapeType shape, const glm::mat4& model, const glm::vec4& 
 }
 
 // model matrix that turns the unit shape into a w x h shape whose CENTRE is at (cx, cy)
-static glm::mat4 placeShape(const glm::mat4& parent, float cx, float cy, float w, float h) {
+glm::mat4 placeShape(const glm::mat4& parent, float cx, float cy, float w, float h) {
     glm::mat4 model = glm::translate(parent, glm::vec3(cx, cy, 0.0f));
     return glm::scale(model, glm::vec3(w, h, 1.0f));
 }

@@ -59,31 +59,31 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 // The game is always in exactly ONE of these states. update() and render()
 // check the state and only run the code for that screen.
 enum GameState { MAIN_MENU, CUTSCENE, PLAYING, PAUSED, WIN, LOSE };
-static GameState state = MAIN_MENU;
+GameState state = MAIN_MENU;
 
-static float gameTime = 0.0f;       // only increases while PLAYING (so pause freezes animations)
-static float cutsceneTimer = 0.0f;  // seconds since the cutscene started
-static const float CUTSCENE_LENGTH = 3.0f;   // placeholder length, the real cutscene comes later
+float gameTime = 0.0f;       // only increases while PLAYING (so pause freezes animations)
+float cutsceneTimer = 0.0f;  // seconds since the cutscene started
+const float CUTSCENE_LENGTH = 3.0f;   // placeholder length, the real cutscene comes later
 
 // menu buttons: x, y (bottom-left), width, height, label
-static Button mainMenuButtons[] = {
+Button mainMenuButtons[] = {
     { 510, 300, 260, 56, "Start" },
     { 510, 220, 260, 56, "Exit" }
 };
-static Button pauseButtons[] = {
+Button pauseButtons[] = {
     { 510, 390, 260, 56, "Continue" },
     { 510, 310, 260, 56, "Restart" },
     { 510, 230, 260, 56, "Main Menu" }
 };
-static Button endButtons[] = {       // used by both the Win and the Lose menu
+Button endButtons[] = {       // used by both the Win and the Lose menu
     { 510, 350, 260, 56, "Restart" },
     { 510, 270, 260, 56, "Main Menu" }
 };
 
 // ---------------------------------------------------------------- playfield (lanes)
-static const int NUM_LANES = 4;
-static const float LANE_H = 125, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
-static bool laneSelected[NUM_LANES] = {};
+const int NUM_LANES = 4;
+const float LANE_H = 125, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
+bool laneSelected[NUM_LANES] = {};
 
 // y of the ground inside a lane (where the characters' feet are)
 float laneGroundY(int lane) {
@@ -96,12 +96,11 @@ int laneAt(glm::vec2 p) {
 }
 
 // ---------------------------------------------------------------- coins + player cards
-static int coins = START_COINS;
-static bool hasCollectedCoins = false;   // true after the first coin is collected from an enemy
-static int selectedCard = -1;            // which card is selected (-1 = none)
+int coins = START_COINS;
+bool hasCollectedCoins = false;   // true after the first coin is collected from an enemy
 
 // the 3 cards in the top bar: x, y, width, height, type, name
-static Card cards[3] = {
+Card cards[3] = {
     { 20,  646, 84, 68, MELEE,   "Melee" },
     { 118, 646, 84, 68, RANGED,  "Ranged" },
     { 216, 646, 84, 68, DEFENSE, "Defense" }
@@ -119,7 +118,7 @@ bool isCardUnlocked(PlayerType type) {
 }
 
 // ---------------------------------------------------------------- players
-static std::vector<Player> players;
+std::vector<Player> players;
 const float PLAYER_START_X = FIELD_LEFT + 30;   // players appear at the left end of the lane
 const float PLAYER_END_X = SCREEN_W - 30;       // and stop when they reach the right end
 
@@ -142,7 +141,6 @@ void resetGame() {
     gameTime = 0.0f;
     coins = START_COINS;
     hasCollectedCoins = false;
-    selectedCard = -1;
     players.clear();
 }
 
@@ -173,39 +171,18 @@ void processInput(GLFWwindow* window)
             break;
         }
         if (mouseClicked) {
-            // ---- clicked a card? (locked cards ignore the mouse completely)
+            // 1) select the lane(s): a click toggles the lane between selected / not selected
+            int lane = laneAt(mousePos);
+            if (lane >= 0) laneSelected[lane] = !laneSelected[lane];
+
+            // 2) then click an unlocked card: a player is placed at the left end of every
+            //    selected lane (as long as we can still afford it). Locked cards ignore the mouse.
             for (int i = 0; i < 3; i++) {
                 if (!isMouseOverCard(cards[i], mousePos) || !isCardUnlocked(cards[i].type))
                     continue;
-                bool anyLaneSelected = false;
                 for (int l = 0; l < NUM_LANES; l++)
-                    if (laneSelected[l]) anyLaneSelected = true;
-
-                if (anyLaneSelected) {
-                    // lanes chosen first -> place one player in every selected lane we can afford
-                    for (int l = 0; l < NUM_LANES; l++)
-                        if (laneSelected[l] && isCardUnlocked(cards[i].type))
-                            placePlayer(cards[i].type, l);
-                    selectedCard = -1;
-                }
-                else {
-                    // no lane chosen yet -> select the card, the next lane click places it
-                    if (selectedCard == i) selectedCard = -1;
-                    else selectedCard = i;
-                }
-            }
-
-            // ---- clicked a lane?
-            int lane = laneAt(mousePos);
-            if (lane >= 0) {
-                if (selectedCard != -1) {
-                    // card chosen first -> place the player in the clicked lane
-                    placePlayer(cards[selectedCard].type, lane);
-                    selectedCard = -1;
-                }
-                else {
-                    laneSelected[lane] = !laneSelected[lane];   // click toggles lane selection
-                }
+                    if (laneSelected[l] && isCardUnlocked(cards[i].type))
+                        placePlayer(cards[i].type, l);
             }
         }
         // TEMPORARY test keys until the waves exist: F1 = win, F2 = lose
@@ -250,9 +227,6 @@ void update(float deltaTime)
     }
     else if (state == PLAYING) {
         gameTime += deltaTime;
-        // if coins dropped below the cost of the selected card, it locks again -> deselect it
-        if (selectedCard != -1 && !isCardUnlocked(cards[selectedCard].type))
-            selectedCard = -1;
         // move the players to the right (Defense players never move)
         for (size_t i = 0; i < players.size(); i++) {
             if (players[i].type == DEFENSE) continue;
@@ -274,13 +248,13 @@ void drawGame(float t) {
     for (int i = 0; i < NUM_LANES; i++) {
         float y = FIELD_BOTTOM + (NUM_LANES - 1 - i) * LANE_H;
         glm::vec4 c = (i % 2) ? rgb(0xE3C48A) : rgb(0xD9B877);
-        drawTexturedRect(sandTexture, FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, 9, 0.8f, c);
+        drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, c);   // (ground texture asset added later)
         if (laneSelected[i]) drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, rgb(0xFFD54A, 0.35f));
         if (i == hover)      drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, glm::vec4(1, 1, 1, 0.25f));
         drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, 3, rgb(0x8A6A3A));
     }
     // home base placeholder (textured stone)
-    drawTexturedRect(stoneTexture, 0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, 1.2f, 4, rgb(0xC9A46A));
+    drawRect(0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, rgb(0x9C7A4C));   // (home base model added later)
 
     // players: draw the top lane first so lower lanes are drawn in front of it
     for (int lane = 0; lane < NUM_LANES; lane++)
@@ -289,20 +263,20 @@ void drawGame(float t) {
                 drawPlayer(players[i], laneGroundY(lane));
 
     // UI bar at the top
-    drawTexturedRect(papyrusTexture, 0, 640, SCREEN_W, 80, 6, 0.4f, rgb(0xE8D9B0));
+    drawRect(0, 640, SCREEN_W, 80, rgb(0xE8D9B0));
 
     // player cards (hover only counts while playing, not behind a menu)
     for (int i = 0; i < 3; i++) {
         bool unlocked = isCardUnlocked(cards[i].type);
         bool hovered = (state == PLAYING) && isMouseOverCard(cards[i], mousePos);
-        drawCard(cards[i], unlocked, hovered, selectedCard == i);
+        drawCard(cards[i], unlocked, hovered);
     }
 
     // coin counter
     drawCoinIcon(355, 680, 20);
     drawTextShadow(std::to_string(coins), 385, 667, 38, rgb(0x5A3A14));
 
-    drawText("Select lane(s) + click a card, or click a card + a lane", SCREEN_W - 20, 688, 18, rgb(0x5A3A20), ALIGN_RIGHT);
+    drawText("Click lane(s) to select them, then click a card", SCREEN_W - 20, 688, 18, rgb(0x5A3A20), ALIGN_RIGHT);
     drawText("Esc = Pause   F1 / F2 = test Win / Lose   C / V = test +10 / -10 coins", SCREEN_W - 20, 662, 16, rgb(0x5A3A20), ALIGN_RIGHT);
 }
 
@@ -310,7 +284,7 @@ void render() {
     switch (state) {
     case MAIN_MENU:
         drawGradientRect(0, 0, SCREEN_W, SCREEN_H, rgb(0xE9B872), rgb(0x2E5C8A));
-        drawTexturedRect(sandTexture, 0, 0, SCREEN_W, 160, 8, 1, rgb(0xD9B877));   // ground
+        drawRect(0, 0, SCREEN_W, 160, rgb(0xD9B877));   // ground
         drawTextShadow("TOWER DEFENSE", 640, 500, 72, rgb(0xFFF3D6), ALIGN_CENTER); // title (theme later)
         drawButtons(mainMenuButtons, 2, mousePos);
         break;
@@ -355,7 +329,6 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_RESIZABLE, GL_FALSE);   // fixed window size
     glfwWindowHint(GLFW_SAMPLES, 4);            // anti-aliasing (learnopengl: Advanced OpenGL -> Anti Aliasing)
 
     GLFWwindow* window = glfwCreateWindow(SCREEN_W, SCREEN_H, "Tower Defense", nullptr, nullptr);
@@ -390,7 +363,6 @@ int main()
         float currentFrame = (float)glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
-        if (deltaTime > 0.05f) deltaTime = 0.05f;   // avoid a huge jump (e.g. while dragging the window)
 
         processInput(window);
         update(deltaTime);

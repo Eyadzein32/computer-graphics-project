@@ -41,13 +41,10 @@ void drawLockIcon(float cx, float cy) {
 }
 
 // draws one card. locked cards are grey (shader uniform) and never highlighted
-void drawCard(const Card& c, bool unlocked, bool hovered, bool selected) {
+void drawCard(const Card& c, bool unlocked, bool hovered) {
     if (!unlocked) setGrayscale(true);
 
-    // border: gold when selected, dark otherwise
-    glm::vec4 border = selected ? rgb(0xFFD54A) : rgb(0x5A3A14);
-    float b = selected ? 4.0f : 2.0f;
-    drawRoundRect(c.x - b, c.y - b, c.w + 2 * b, c.h + 2 * b, 10, border);
+    drawRoundRect(c.x - 2, c.y - 2, c.w + 4, c.h + 4, 10, rgb(0x5A3A14));   // border
 
     // background: lighter when the mouse is over an unlocked card
     glm::vec4 bg = (unlocked && hovered) ? rgb(0xF3DCA8) : rgb(0xE2C48A);

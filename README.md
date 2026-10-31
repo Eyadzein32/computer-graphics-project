@@ -42,10 +42,11 @@ The drawing code follows the learnopengl.com "Getting Started" chapters (VAO/VBO
 | `include/renderer.h` | Shape VAOs (rectangle with EBO, circle, triangle, polygon) + one shader. Functions: `drawRect`, `drawGradientRect`, `drawRectOutline`, `drawCircle`, `drawEllipse`, `drawTriangle`, `drawPolygon`, `drawLine`, `drawRoundRect`, `drawTexturedRect`, `drawText`, `drawTextShadow` |
 | | Hierarchical models: every shape also takes a parent `glm::mat4` (build it with `glm::translate / glm::rotate / glm::scale`) |
 | | Effects as shader uniforms: `setTint(red, amount)` (damage), `setGrayscale(true)` (locked cards), `setCamera(view)` |
-| | Textures generated in code: `sandTexture`, `stoneTexture`, `papyrusTexture` |
+| | `loadTexture(path)` (learnopengl + `stb_image.h` from the lab template) for image assets |
 | `include/shader.h` | `Shader` class from the learnopengl Shaders chapter (takes code strings instead of file paths) |
 | `include/menus.h` | `Button`, `isMouseOver`, `isClicked`, `drawButton`, `drawMenuPanel` for the menus |
-| `include/font_data.h` | Built-in font (no font files needed) |
+| `include/font_data.h` | **Temporary** built-in font until the font asset is added |
+| `include/stb_image.h` | Image loader from the lab template (used by `loadTexture`) |
 | `libs/` | GLFW, GLAD and GLM, included so it builds offline |
 
 **Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `mousePos` is already converted to these coordinates.
@@ -97,3 +98,14 @@ git push                      # 3. share it with the team
 All code follows the **course labs** first, and **learnopengl.com** for anything the labs don't cover
 (same function names and structure: `processInput(window)`, `framebufferSizeCallback`, `deltaTime / lastFrame`,
 `Shader` class, VAO/VBO/EBO, GLM `model / view / projection`).
+
+## Assets to add later
+
+| Asset | Where it goes | How it is loaded |
+|-------|---------------|------------------|
+| Ground / background / home base textures (png/jpg) | `assets/textures/` | `loadTexture()` in `renderer.h` (learnopengl Textures chapter) |
+| Font (.ttf) | `assets/fonts/` | learnopengl "Text Rendering" (FreeType); replaces the temporary `font_data.h` |
+| Sounds (bonus) | `assets/sounds/` | to be decided |
+
+Until then the game uses plain colours (and the temporary font) so everything still runs.
+Remember: only `.h/.cpp` files are submitted, so before submitting we must check how the assets reach the graders.
