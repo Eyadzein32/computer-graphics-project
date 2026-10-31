@@ -10,7 +10,7 @@ Team repo for our Computer Graphics course project (OpenGL / C++).
 | `include/`  | `.h` / `.hpp` headers                             |
 | `shaders/`  | GLSL shaders (`.vert`, `.frag`, `.glsl`)          |
 | `assets/`   | Textures, models, fonts, sounds                   |
-| `libs/`     | Extra libraries you add later (e.g. stb_image)    |
+| `libs/`     | GLFW + GLAD (included) and any extra libraries    |
 | `docs/`     | Report, screenshots, notes                        |
 
 Build output (`build/`, `.vs/`, `x64/`, `Debug/`, `Release/`, `.exe`) is ignored and never pushed.
@@ -20,10 +20,10 @@ Build output (`build/`, `.vs/`, `x64/`, `Debug/`, `Release/`, `.exe`) is ignored
 **Visual Studio 2022 (Windows):**
 1. Install Visual Studio 2022 with the **"Desktop development with C++"** workload (it includes CMake).
 2. **File → Open → Folder...** and pick this repo folder.
-3. Wait for "CMake generation finished" (the first time it downloads GLFW, GLAD and GLM, needs internet).
+3. Wait for "CMake generation finished" (GLFW and GLAD are already in `libs/`, no internet or Git needed).
 4. Pick **ComputerGraphicsProject.exe** in the green Run dropdown and press **F5**.
 
-If it builds and runs without errors, your setup is working. `src/main.cpp` is an empty placeholder: replace it with your own code.
+If it builds and runs you'll see a window saying **"Setup OK"** with sand lanes you can hover/click. That means GLFW, GLAD, shaders, textures and text all work. Replace the demo in `update()` / `render()` in `src/main.cpp` with the game.
 
 **Command line (any OS):**
 ```bash
@@ -31,6 +31,26 @@ cmake -S . -B build
 cmake --build build
 ./build/ComputerGraphicsProject      # Windows: build\Debug\ComputerGraphicsProject.exe
 ```
+
+## What's already set up
+
+| File | What it gives you |
+|------|-------------------|
+| `src/main.cpp` | Window (1280x720, OpenGL 3.3 core, resizable + letterboxed), main loop with `dt`, mouse/keyboard input in game coordinates, demo scene |
+| `include/renderer.h` | 2D batch renderer (VAO/VBO + shader): `rect`, `rectGrad`, `circle`, `ellipse`, `tri`, `quad`, `polygon`, `line`, `arc`, `sector`, `roundRect`, `glow`, `texRect`, `text`, `textShadow` |
+| | Matrix stack for hierarchical models: `push / translate / rotate / scale / pop` |
+| | Effects: `setTint(red, amount)` (damage shading), `setGrayscale(true)` (locked cards), `setAlpha` |
+| | Procedural textures: `sandTex`, `stoneTex`, `papyrusTex` |
+| `include/shader.h` | `Shader` class (learnopengl style) |
+| `include/math2d.h` | `Vec2`, `Color`, `rgb(0xRRGGBB)`, `Mat3`, `Mat4::ortho`, `lerpf`, `frand` ... (no GLM needed) |
+| `include/gl_includes.h` | Includes GLAD + GLFW so the same code works with our CMake repo **and** both course templates |
+| `include/font_data.h` | Built-in font (no font files needed) |
+
+**Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `input.mouse` is already converted to these coordinates.
+
+**Submission note:** the course only accepts `.h/.cpp` files, so keep shaders as strings in code and don't rely on image/sound files. The code compiles as one `main.cpp` + headers, so it also drops straight into the doctor's templates (copy `src/main.cpp` and `include/*.h` next to the template's `main.cpp`).
+
+The full requirements checklist from the project PDF is in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
 
 ## Where to add code
 
