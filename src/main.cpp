@@ -6,8 +6,12 @@
 // (the window can be resized; the picture is letterboxed to keep 16:9).
 #include "gl_includes.h"
 #include "renderer.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
+#include <cmath>
 #include <string>
 
 static const int SCREEN_W = 1280;
@@ -15,7 +19,7 @@ static const int SCREEN_H = 720;
 
 // ---------------------------------------------------------------- input state
 struct Input {
-    Vec2 mouse;                 // mouse position in logical coordinates
+    glm::vec2 mouse;            // mouse position in logical coordinates
     bool leftClicked = false;   // true for one frame after a left click
     bool keyPressed[GLFW_KEY_LAST + 1] = {};   // true for one frame after a key press
 } input;
@@ -50,7 +54,7 @@ static const int NUM_LANES = 5;
 static const float LANE_H = 100, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
 static bool laneSelected[NUM_LANES] = {};
 
-static int laneAt(Vec2 p) {
+static int laneAt(glm::vec2 p) {
     if (p.x < FIELD_LEFT || p.x > SCREEN_W || p.y < FIELD_BOTTOM || p.y > FIELD_BOTTOM + NUM_LANES * LANE_H) return -1;
     return NUM_LANES - 1 - (int)((p.y - FIELD_BOTTOM) / LANE_H);   // lane 0 = top
 }
@@ -64,37 +68,36 @@ static void update(float dt, GLFWwindow* window) {
     }
 }
 
-static void render(Renderer& R, float t) {
+static void render(float t) {
     // sky gradient
-    R.rectGrad(0, 0, SCREEN_W, SCREEN_H, rgb(0xF6C27A), rgb(0x6FA8DC));
+    drawGradientRect(0, 0, SCREEN_W, SCREEN_H, rgb(0xF6C27A), rgb(0x6FA8DC));
     // lanes (textured sand), hovered lane highlighted, selected lanes gold
     int hover = laneAt(input.mouse);
     for (int i = 0; i < NUM_LANES; i++) {
         float y = FIELD_BOTTOM + (NUM_LANES - 1 - i) * LANE_H;
-        Color c = (i % 2) ? rgb(0xE3C48A) : rgb(0xD9B877);
-        R.texRect(R.sandTex, FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, 0, 0, 9, 0.8f, c);
-        if (laneSelected[i]) R.rect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, rgb(0xFFD54A, 0.35f));
-        if (i == hover)      R.rect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, Color(1, 1, 1, 0.25f));
-        R.rect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, 3, rgb(0x8A6A3A));
+        glm::vec4 c = (i % 2) ? rgb(0xE3C48A) : rgb(0xD9B877);
+        drawTexturedRect(sandTexture, FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, 9, 0.8f, c);
+        if (laneSelected[i]) drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, rgb(0xFFD54A, 0.35f));
+        if (i == hover)      drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, glm::vec4(1, 1, 1, 0.25f));
+        drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, 3, rgb(0x8A6A3A));
     }
     // home base placeholder (textured stone)
-    R.texRect(R.stoneTex, 0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, 0, 0, 1.2f, 4, rgb(0xC9A46A));
+    drawTexturedRect(stoneTexture, 0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, 1.2f, 4, rgb(0xC9A46A));
 
-    // hierarchical transform demo: a rotating "arm" with a "sword" attached
-    R.push();
-    R.translate(700, 290);
-    R.rotate(sinf(t * 3) * 0.8f);
-    R.rect(-5, -40, 10, 40, rgb(0xB5764A));          // arm
-    R.translate(0, -40);
-    R.rotate(-0.5f);
-    R.rect(-2, -45, 4, 45, rgb(0xC0C0C8));            // blade
-    R.pop();
-    R.circle(700, 290, 9, rgb(0x5A3A20));
+    // Transformations demo (hierarchical model): an arm rotating at the shoulder,
+    // with a blade attached to the hand that rotates relative to the arm.
+    glm::mat4 shoulder = glm::translate(glm::mat4(1.0f), glm::vec3(700.0f, 290.0f, 0.0f));
+    shoulder = glm::rotate(shoulder, sinf(t * 3) * 0.8f, glm::vec3(0.0f, 0.0f, 1.0f));
+    drawRect(shoulder, -5, -40, 10, 40, rgb(0xB5764A));          // arm (hangs down from the shoulder)
+    glm::mat4 hand = glm::translate(shoulder, glm::vec3(0.0f, -40.0f, 0.0f));
+    hand = glm::rotate(hand, -0.5f, glm::vec3(0.0f, 0.0f, 1.0f));
+    drawRect(hand, -2, -45, 4, 45, rgb(0xC0C0C8));               // blade
+    drawCircle(700, 290, 9, rgb(0x5A3A20));                       // shoulder joint
 
     // UI bar + text
-    R.texRect(R.papyrusTex, 0, 640, SCREEN_W, 80, 0, 0, 6, 0.4f, rgb(0xE8D9B0));
-    R.textShadow("Setup OK - OpenGL " + std::string((const char*)glGetString(GL_VERSION)).substr(0, 3), 20, 670, 30, rgb(0x3A2410));
-    R.text("Hover / click lanes to test input. Esc quits.", SCREEN_W - 20, 672, 20, rgb(0x5A3A20), ALIGN_RIGHT);
+    drawTexturedRect(papyrusTexture, 0, 640, SCREEN_W, 80, 6, 0.4f, rgb(0xE8D9B0));
+    drawTextShadow("Setup OK - OpenGL " + std::string((const char*)glGetString(GL_VERSION)).substr(0, 3), 20, 670, 30, rgb(0x3A2410));
+    drawText("Hover / click lanes to test input. Esc quits.", SCREEN_W - 20, 672, 20, rgb(0x5A3A20), ALIGN_RIGHT);
 }
 
 // ---------------------------------------------------------------- main
@@ -124,8 +127,7 @@ int main() {
     framebufferSizeCallback(window, fw, fh);
     glEnable(GL_MULTISAMPLE);
 
-    Renderer R;
-    R.init((float)SCREEN_W, (float)SCREEN_H);
+    initRenderer((float)SCREEN_W, (float)SCREEN_H);
 
     double last = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
@@ -143,9 +145,8 @@ int main() {
         glClear(GL_COLOR_BUFFER_BIT);
         glViewport(vpX, vpY, vpW, vpH);
 
-        R.begin();
-        render(R, (float)now);
-        R.end();
+        beginFrame();
+        render((float)now);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

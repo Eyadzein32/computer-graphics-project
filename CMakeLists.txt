@@ -14,6 +14,9 @@ set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
 add_subdirectory(libs/glfw)
 
+# ---- GLM (math: vectors and matrices, header-only, used like in learnopengl) ----
+# lives in libs/glm, added to the include path below
+
 # ---- GLAD (loads the modern OpenGL functions) ----
 add_library(glad STATIC libs/glad/src/glad.c)
 target_include_directories(glad PUBLIC libs/glad/include)
@@ -21,7 +24,7 @@ target_include_directories(glad PUBLIC libs/glad/include)
 # ---- Our program ----
 file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
-target_include_directories(${PROJECT_NAME} PRIVATE include)
+target_include_directories(${PROJECT_NAME} PRIVATE include libs/glm)
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw glad)
 
 # Lets the code find shaders/ and assets/ no matter where the .exe is built

@@ -34,17 +34,19 @@ cmake --build build
 
 ## What's already set up
 
+The drawing code follows the learnopengl.com "Getting Started" chapters (VAO/VBO/EBO, shaders + uniforms, textures, GLM transformations, orthographic projection).
+
 | File | What it gives you |
 |------|-------------------|
-| `src/main.cpp` | Window (1280x720, OpenGL 3.3 core, resizable + letterboxed), main loop with `dt`, mouse/keyboard input in game coordinates, demo scene |
-| `include/renderer.h` | 2D batch renderer (VAO/VBO + shader): `rect`, `rectGrad`, `circle`, `ellipse`, `tri`, `quad`, `polygon`, `line`, `arc`, `sector`, `roundRect`, `glow`, `texRect`, `text`, `textShadow` |
-| | Matrix stack for hierarchical models: `push / translate / rotate / scale / pop` |
-| | Effects: `setTint(red, amount)` (damage shading), `setGrayscale(true)` (locked cards), `setAlpha` |
-| | Procedural textures: `sandTex`, `stoneTex`, `papyrusTex` |
-| `include/shader.h` | `Shader` class (learnopengl style) |
-| `include/math2d.h` | `Vec2`, `Color`, `rgb(0xRRGGBB)`, `Mat3`, `Mat4::ortho`, `lerpf`, `frand` ... (no GLM needed) |
+| `src/main.cpp` | Window (1280x720, OpenGL 3.3 core, resizable + letterboxed), game loop with `dt`, mouse/keyboard input in game coordinates, demo scene |
+| `include/renderer.h` | Shape VAOs (rectangle with EBO, circle, triangle, polygon) + one shader. Functions: `drawRect`, `drawGradientRect`, `drawRectOutline`, `drawCircle`, `drawEllipse`, `drawTriangle`, `drawPolygon`, `drawLine`, `drawRoundRect`, `drawTexturedRect`, `drawText`, `drawTextShadow` |
+| | Hierarchical models: every shape also takes a parent `glm::mat4` (build it with `glm::translate / glm::rotate / glm::scale`) |
+| | Effects as shader uniforms: `setTint(red, amount)` (damage), `setGrayscale(true)` (locked cards), `setCamera(view)` |
+| | Textures generated in code: `sandTexture`, `stoneTexture`, `papyrusTexture` |
+| `include/shader.h` | `Shader` class from the learnopengl Shaders chapter (takes code strings instead of file paths) |
 | `include/gl_includes.h` | Includes GLAD + GLFW so the same code works with our CMake repo **and** both course templates |
 | `include/font_data.h` | Built-in font (no font files needed) |
+| `libs/` | GLFW, GLAD and GLM, included so it builds offline |
 
 **Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `input.mouse` is already converted to these coordinates.
 
