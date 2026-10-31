@@ -7,12 +7,15 @@
 #include <iostream>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "renderer.h"
 #include "menus.h"
+#include "cards.h"
+#include "players.h"
 
 const int SCREEN_W = 1280;
 const int SCREEN_H = 720;
@@ -82,9 +85,54 @@ static const int NUM_LANES = 4;
 static const float LANE_H = 125, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
 static bool laneSelected[NUM_LANES] = {};
 
+// y of the ground inside a lane (where the characters' feet are)
+float laneGroundY(int lane) {
+    return FIELD_BOTTOM + (NUM_LANES - 1 - lane) * LANE_H + 18;
+}
+
 int laneAt(glm::vec2 p) {
     if (p.x < FIELD_LEFT || p.x > SCREEN_W || p.y < FIELD_BOTTOM || p.y > FIELD_BOTTOM + NUM_LANES * LANE_H) return -1;
     return NUM_LANES - 1 - (int)((p.y - FIELD_BOTTOM) / LANE_H);   // lane 0 = top
+}
+
+// ---------------------------------------------------------------- coins + player cards
+static int coins = START_COINS;
+static bool hasCollectedCoins = false;   // true after the first coin is collected from an enemy
+static int selectedCard = -1;            // which card is selected (-1 = none)
+
+// the 3 cards in the top bar: x, y, width, height, type, name
+static Card cards[3] = {
+    { 20,  646, 84, 68, MELEE,   "Melee" },
+    { 118, 646, 84, 68, RANGED,  "Ranged" },
+    { 216, 646, 84, 68, DEFENSE, "Defense" }
+};
+
+// A card is unlocked when we have enough coins for it.
+// At the start only Melee is unlocked: Ranged and Defense also need the player
+// to have collected at least one coin from a defeated enemy.
+// (Our team rule: with Melee = 10 and 30 starting coins, Defense (30) would
+//  otherwise be unlocked from the start, which the project description forbids.)
+bool isCardUnlocked(PlayerType type) {
+    if (coins < PLAYER_COST[type]) return false;
+    if (type == MELEE) return true;
+    return hasCollectedCoins;
+}
+
+// ---------------------------------------------------------------- players
+static std::vector<Player> players;
+const float PLAYER_START_X = FIELD_LEFT + 30;   // players appear at the left end of the lane
+const float PLAYER_END_X = SCREEN_W - 30;       // and stop when they reach the right end
+
+// buys a player of this type and puts it at the left end of the lane
+void placePlayer(PlayerType type, int lane) {
+    coins -= PLAYER_COST[type];
+    Player p;
+    p.type = type;
+    p.lane = lane;
+    p.x = PLAYER_START_X;
+    p.maxHp = PLAYER_MAX_HP[type];
+    p.hp = p.maxHp;
+    players.push_back(p);
 }
 
 // puts everything back to how a new game starts (used by Start and Restart).
@@ -92,6 +140,10 @@ int laneAt(glm::vec2 p) {
 void resetGame() {
     for (int i = 0; i < NUM_LANES; i++) laneSelected[i] = false;
     gameTime = 0.0f;
+    coins = START_COINS;
+    hasCollectedCoins = false;
+    selectedCard = -1;
+    players.clear();
 }
 
 // ---------------------------------------------------------------- processInput
@@ -121,12 +173,47 @@ void processInput(GLFWwindow* window)
             break;
         }
         if (mouseClicked) {
+            // ---- clicked a card? (locked cards ignore the mouse completely)
+            for (int i = 0; i < 3; i++) {
+                if (!isMouseOverCard(cards[i], mousePos) || !isCardUnlocked(cards[i].type))
+                    continue;
+                bool anyLaneSelected = false;
+                for (int l = 0; l < NUM_LANES; l++)
+                    if (laneSelected[l]) anyLaneSelected = true;
+
+                if (anyLaneSelected) {
+                    // lanes chosen first -> place one player in every selected lane we can afford
+                    for (int l = 0; l < NUM_LANES; l++)
+                        if (laneSelected[l] && isCardUnlocked(cards[i].type))
+                            placePlayer(cards[i].type, l);
+                    selectedCard = -1;
+                }
+                else {
+                    // no lane chosen yet -> select the card, the next lane click places it
+                    if (selectedCard == i) selectedCard = -1;
+                    else selectedCard = i;
+                }
+            }
+
+            // ---- clicked a lane?
             int lane = laneAt(mousePos);
-            if (lane >= 0) laneSelected[lane] = !laneSelected[lane];   // click toggles lane selection
+            if (lane >= 0) {
+                if (selectedCard != -1) {
+                    // card chosen first -> place the player in the clicked lane
+                    placePlayer(cards[selectedCard].type, lane);
+                    selectedCard = -1;
+                }
+                else {
+                    laneSelected[lane] = !laneSelected[lane];   // click toggles lane selection
+                }
+            }
         }
         // TEMPORARY test keys until the waves exist: F1 = win, F2 = lose
         if (keyPressed[GLFW_KEY_F1]) state = WIN;
         if (keyPressed[GLFW_KEY_F2]) state = LOSE;
+        // TEMPORARY test keys until enemies drop coins: C = collect 10 coins, V = spend 10 coins
+        if (keyPressed[GLFW_KEY_C]) { coins += 10; hasCollectedCoins = true; }
+        if (keyPressed[GLFW_KEY_V] && coins >= 10) coins -= 10;
         break;
 
     case PAUSED:
@@ -163,7 +250,16 @@ void update(float deltaTime)
     }
     else if (state == PLAYING) {
         gameTime += deltaTime;
-        // later: move players and enemies, attacks, waves ...
+        // if coins dropped below the cost of the selected card, it locks again -> deselect it
+        if (selectedCard != -1 && !isCardUnlocked(cards[selectedCard].type))
+            selectedCard = -1;
+        // move the players to the right (Defense players never move)
+        for (size_t i = 0; i < players.size(); i++) {
+            if (players[i].type == DEFENSE) continue;
+            players[i].x += PLAYER_SPEED * deltaTime;
+            if (players[i].x > PLAYER_END_X) players[i].x = PLAYER_END_X;   // reached the right end
+        }
+        // later: enemies, attacks, waves ...
     }
     // PAUSED / WIN / LOSE / MAIN_MENU: nothing moves, so the game stays frozen
 }
@@ -186,19 +282,28 @@ void drawGame(float t) {
     // home base placeholder (textured stone)
     drawTexturedRect(stoneTexture, 0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, 1.2f, 4, rgb(0xC9A46A));
 
-    // Transformations demo (hierarchical model): an arm rotating at the shoulder,
-    // with a blade attached to the hand that rotates relative to the arm.
-    glm::mat4 shoulder = glm::translate(glm::mat4(1.0f), glm::vec3(700.0f, 290.0f, 0.0f));
-    shoulder = glm::rotate(shoulder, sinf(t * 3) * 0.8f, glm::vec3(0.0f, 0.0f, 1.0f));
-    drawRect(shoulder, -5, -40, 10, 40, rgb(0xB5764A));          // arm (hangs down from the shoulder)
-    glm::mat4 hand = glm::translate(shoulder, glm::vec3(0.0f, -40.0f, 0.0f));
-    hand = glm::rotate(hand, -0.5f, glm::vec3(0.0f, 0.0f, 1.0f));
-    drawRect(hand, -2, -45, 4, 45, rgb(0xC0C0C8));               // blade
-    drawCircle(700, 290, 9, rgb(0x5A3A20));                       // shoulder joint
+    // players: draw the top lane first so lower lanes are drawn in front of it
+    for (int lane = 0; lane < NUM_LANES; lane++)
+        for (size_t i = 0; i < players.size(); i++)
+            if (players[i].lane == lane)
+                drawPlayer(players[i], laneGroundY(lane));
 
     // UI bar at the top
     drawTexturedRect(papyrusTexture, 0, 640, SCREEN_W, 80, 6, 0.4f, rgb(0xE8D9B0));
-    drawText("Esc = Pause    F1 = test Win    F2 = test Lose", SCREEN_W - 20, 672, 20, rgb(0x5A3A20), ALIGN_RIGHT);
+
+    // player cards (hover only counts while playing, not behind a menu)
+    for (int i = 0; i < 3; i++) {
+        bool unlocked = isCardUnlocked(cards[i].type);
+        bool hovered = (state == PLAYING) && isMouseOverCard(cards[i], mousePos);
+        drawCard(cards[i], unlocked, hovered, selectedCard == i);
+    }
+
+    // coin counter
+    drawCoinIcon(355, 680, 20);
+    drawTextShadow(std::to_string(coins), 385, 667, 38, rgb(0x5A3A14));
+
+    drawText("Select lane(s) + click a card, or click a card + a lane", SCREEN_W - 20, 688, 18, rgb(0x5A3A20), ALIGN_RIGHT);
+    drawText("Esc = Pause   F1 / F2 = test Win / Lose   C / V = test +10 / -10 coins", SCREEN_W - 20, 662, 16, rgb(0x5A3A20), ALIGN_RIGHT);
 }
 
 void render() {

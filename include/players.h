@@ -1,0 +1,74 @@
+// players.h - the Player struct and how players are drawn.
+// Sarah: replace the inside of drawPlayerModel() with the real themed models.
+// Draw everything relative to the feet at (0, 0) using the "model" matrix,
+// then the same model works for the card icon AND the big player in the lane.
+#pragma once
+#include "renderer.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+enum PlayerType { MELEE, RANGED, DEFENSE };
+
+// health from the project description: Melee 5 lives, Ranged 5 lives, Defense 7 hits
+const int PLAYER_MAX_HP[3] = { 5, 5, 7 };
+const float PLAYER_SPEED = 40.0f;   // pixels per second (Defense does not move)
+
+struct Player {
+    PlayerType type;
+    int lane;        // 0 = top lane. a player never changes lane
+    float x;         // position of the feet along the lane
+    int hp;
+    int maxHp;
+};
+
+// placeholder model built from simple shapes, feet at (0, 0), about 40 px tall.
+// every part is drawn inside "model", so moving/scaling "model" moves the whole figure.
+void drawPlayerModel(const glm::mat4& model, PlayerType type) {
+    glm::vec4 skin = rgb(0xC68642), cloth = rgb(0x3D6FB6);
+    drawRect(model, -7, 0, 14, 22, cloth);          // body
+    drawCircle(model, 0, 28, 7, skin);              // head
+
+    if (type == MELEE) {
+        // sword in the right hand, tilted 35 degrees
+        glm::mat4 sword = glm::translate(model, glm::vec3(10.0f, 12.0f, 0.0f));
+        sword = glm::rotate(sword, glm::radians(-35.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        drawRect(sword, -2, 0, 4, 24, rgb(0xD9D9E0));    // blade
+        drawRect(sword, -6, -1, 12, 3, rgb(0x6B4A1F));   // cross guard
+        drawRect(sword, -1.5f, -7, 3, 6, rgb(0x6B4A1F)); // handle
+    }
+    else if (type == RANGED) {
+        // bow: a curved stick made of 3 short lines + the string + an arrow
+        drawLine(model, 12, 0, 17, 8, 3, rgb(0x7A4A1E));
+        drawLine(model, 17, 8, 17, 20, 3, rgb(0x7A4A1E));
+        drawLine(model, 17, 20, 12, 28, 3, rgb(0x7A4A1E));
+        drawLine(model, 12, 0, 12, 28, 1, rgb(0xEEEEEE));      // string
+        drawLine(model, 4, 14, 22, 14, 2, rgb(0x5A3A14));      // arrow
+    }
+    else { // DEFENSE
+        // big shield in front of the body
+        drawRect(model, 2, -2, 18, 30, rgb(0x8A5A2B));
+        drawRect(model, 5, 1, 12, 24, rgb(0xB07A3C));
+        drawCircle(model, 11, 13, 3.5f, rgb(0xD9B44A));        // metal boss
+    }
+}
+
+// health pips above a character: one small box per life (filled = still alive)
+void drawHealthBar(float centerX, float y, int hp, int maxHp, glm::vec4 fullColor) {
+    float pip = 7, gap = 2;
+    float total = maxHp * pip + (maxHp - 1) * gap;
+    float startX = centerX - total / 2;
+    drawRect(startX - 2, y - 2, total + 4, pip + 4, rgb(0x000000, 0.5f));   // dark background
+    for (int i = 0; i < maxHp; i++) {
+        glm::vec4 c = (i < hp) ? fullColor : rgb(0x555555);
+        drawRect(startX + i * (pip + gap), y, pip, pip, c);
+    }
+}
+
+// draws one player standing in its lane. groundY = y of the lane's ground
+void drawPlayer(const Player& p, float groundY) {
+    glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(p.x, groundY, 0.0f));
+    model = glm::scale(model, glm::vec3(1.8f, 1.8f, 1.0f));   // the placeholder is drawn small, scale it up
+    drawEllipse(p.x, groundY, 22, 5, rgb(0x000000, 0.25f));    // shadow on the ground
+    drawPlayerModel(model, p.type);
+    drawHealthBar(p.x, groundY + 80, p.hp, p.maxHp, rgb(0x4CD964));
+}
