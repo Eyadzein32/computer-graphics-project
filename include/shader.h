@@ -2,7 +2,7 @@
 // Difference from the book: the shader code is passed as strings instead of
 // file paths, because only .h/.cpp files are submitted.
 #pragma once
-#include "gl_includes.h"
+#include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <string>

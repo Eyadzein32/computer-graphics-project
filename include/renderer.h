@@ -21,7 +21,7 @@
 //     arm = glm::rotate(arm, angle, glm::vec3(0, 0, 1));          // rotate around the joint
 //     drawRect(arm, -3, -30, 6, 30, rgb(0xB5764A));              // arm hangs down from joint
 #pragma once
-#include "gl_includes.h"
+#include <glad/glad.h>
 #include "shader.h"
 #include "font_data.h"
 #include <glm/glm.hpp>
@@ -32,7 +32,7 @@
 
 // ------------------------------------------------------------------ shaders
 static const char* vertexShaderSource = R"(
-#version 330 core
+#version 430 core
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec2 aTexCoord;
 
@@ -51,7 +51,7 @@ void main()
 )";
 
 static const char* fragmentShaderSource = R"(
-#version 330 core
+#version 430 core
 out vec4 FragColor;
 
 in vec2 TexCoord;

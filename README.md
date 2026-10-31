@@ -38,19 +38,19 @@ The drawing code follows the learnopengl.com "Getting Started" chapters (VAO/VBO
 
 | File | What it gives you |
 |------|-------------------|
-| `src/main.cpp` | Window (1280x720, OpenGL 3.3 core, resizable + letterboxed), game loop with `dt`, mouse/keyboard input in game coordinates, demo scene |
+| `src/main.cpp` | Window (1280x720, OpenGL 4.3 core like the labs), `processInput` / `update(deltaTime)` / `render`, game states and menus |
 | `include/renderer.h` | Shape VAOs (rectangle with EBO, circle, triangle, polygon) + one shader. Functions: `drawRect`, `drawGradientRect`, `drawRectOutline`, `drawCircle`, `drawEllipse`, `drawTriangle`, `drawPolygon`, `drawLine`, `drawRoundRect`, `drawTexturedRect`, `drawText`, `drawTextShadow` |
 | | Hierarchical models: every shape also takes a parent `glm::mat4` (build it with `glm::translate / glm::rotate / glm::scale`) |
 | | Effects as shader uniforms: `setTint(red, amount)` (damage), `setGrayscale(true)` (locked cards), `setCamera(view)` |
 | | Textures generated in code: `sandTexture`, `stoneTexture`, `papyrusTexture` |
 | `include/shader.h` | `Shader` class from the learnopengl Shaders chapter (takes code strings instead of file paths) |
-| `include/gl_includes.h` | Includes GLAD + GLFW so the same code works with our CMake repo **and** both course templates |
+| `include/menus.h` | `Button`, `isMouseOver`, `isClicked`, `drawButton`, `drawMenuPanel` for the menus |
 | `include/font_data.h` | Built-in font (no font files needed) |
 | `libs/` | GLFW, GLAD and GLM, included so it builds offline |
 
-**Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `input.mouse` is already converted to these coordinates.
+**Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `mousePos` is already converted to these coordinates.
 
-**Submission note:** the course only accepts `.h/.cpp` files, so keep shaders as strings in code and don't rely on image/sound files. The code compiles as one `main.cpp` + headers, so it also drops straight into the doctor's templates (copy `src/main.cpp` and `include/*.h` next to the template's `main.cpp`).
+**Submission note:** the course only accepts `.h/.cpp` files, so keep shaders as strings in code and don't rely on image/sound files. The code compiles as one `main.cpp` + headers and uses `#include <glad/glad.h>` like the lab templates, so it also drops straight into the lab Visual Studio template (copy `src/main.cpp` and `include/*.h` next to the template's `main.cpp`).
 
 The full requirements checklist from the project PDF is in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
 
@@ -91,3 +91,9 @@ git push                      # 3. share it with the team
 - **Big assets** (textures, models, `.blend`, video) are stored with Git LFS automatically, so just add them to `assets/` as normal.
 - **Bigger features:** work on a branch (`git checkout -b feature/camera`) and open a Pull Request so someone can review before merging into `main`.
 - Don't commit build folders or `.exe` files (the `.gitignore` already blocks them).
+
+## Code style rule
+
+All code follows the **course labs** first, and **learnopengl.com** for anything the labs don't cover
+(same function names and structure: `processInput(window)`, `framebufferSizeCallback`, `deltaTime / lastFrame`,
+`Shader` class, VAO/VBO/EBO, GLM `model / view / projection`).
