@@ -6,6 +6,8 @@
 #include <GLFW/glfw3.h>
 #include <iostream>
 #include <cmath>
+#include <cstdlib>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -16,6 +18,8 @@
 #include "menus.h"
 #include "cards.h"
 #include "players.h"
+#include "enemies.h"
+#include "game_object.h"
 
 const int SCREEN_W = 1280;
 const int SCREEN_H = 720;
@@ -24,7 +28,10 @@ const int SCREEN_H = 720;
 // filled by the GLFW callbacks below (same idea as the callbacks in the labs)
 glm::vec2 mousePos(0.0f, 0.0f);            // mouse position in our 1280x720 coordinates
 bool mouseClicked = false;                 // true only in the frame the left button was pressed
-bool keyPressed[GLFW_KEY_LAST + 1] = {};   // true only in the frame a key was pressed
+// keyboard, like learnopengl's 2D game: Keys = key is held down,
+// KeysProcessed = we already reacted to this press (so one press counts only once)
+bool Keys[1024];
+bool KeysProcessed[1024];
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
@@ -49,10 +56,17 @@ void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
 
 void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    // we use a callback (not glfwGetKey) so one key press counts only ONCE,
-    // otherwise holding Esc would pause/unpause every frame
-    if (key >= 0 && key <= GLFW_KEY_LAST && action == GLFW_PRESS)
-        keyPressed[key] = true;
+    // same as key_callback in learnopengl's 2D game (Esc is our pause key, so it does not close the window)
+    if (key >= 0 && key < 1024)
+    {
+        if (action == GLFW_PRESS)
+            Keys[key] = true;
+        else if (action == GLFW_RELEASE)
+        {
+            Keys[key] = false;
+            KeysProcessed[key] = false;
+        }
+    }
 }
 
 // ---------------------------------------------------------------- game states
@@ -125,14 +139,26 @@ const float PLAYER_END_X = SCREEN_W - 30;       // and stop when they reach the 
 // buys a player of this type and puts it at the left end of the lane
 void placePlayer(PlayerType type, int lane) {
     coins -= PLAYER_COST[type];
-    Player p;
-    p.type = type;
-    p.lane = lane;
-    p.x = PLAYER_START_X;
-    p.maxHp = PLAYER_MAX_HP[type];
-    p.hp = p.maxHp;
-    players.push_back(p);
+    glm::vec2 pos(PLAYER_START_X - PLAYER_SIZE.x / 2.0f, laneGroundY(lane));   // bottom-left corner of its box
+    players.push_back(Player(type, lane, pos));
 }
+
+// ---------------------------------------------------------------- enemies
+std::vector<Enemy> enemies;
+const float ENEMY_START_X = SCREEN_W - 10;   // enemies appear at the right edge
+float spawnTimer = 0.0f;
+const float SPAWN_INTERVAL = 6.0f;   // TEMPORARY: one enemy every 6 s until the waves are made (Step 6)
+
+// creates an enemy of a random type in a random lane at the right edge
+void spawnEnemy() {
+    EnemyType type = (EnemyType)(rand() % 3);   // 0, 1 or 2 -> EASY, MEDIUM or HARD
+    int lane = rand() % NUM_LANES;              // random lane 0..3
+    glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE.x, laneGroundY(lane));
+    enemies.push_back(Enemy(type, lane, pos));
+}
+
+// collisions: CheckCollision() (AABB - AABB) is in game_object.h, exactly like the book.
+// Each lane is taller than a character's box, so boxes in different lanes never touch.
 
 // puts everything back to how a new game starts (used by Start and Restart).
 // Add to this function every time we add something to the game (coins, players, enemies...).
@@ -142,6 +168,8 @@ void resetGame() {
     coins = START_COINS;
     hasCollectedCoins = false;
     players.clear();
+    enemies.clear();
+    spawnTimer = SPAWN_INTERVAL - 1.0f;   // the first enemy comes after 1 second
 }
 
 // ---------------------------------------------------------------- processInput
@@ -161,13 +189,16 @@ void processInput(GLFWwindow* window)
         break;
 
     case CUTSCENE:
-        if (keyPressed[GLFW_KEY_SPACE])                                // skip the cutscene
+        if (Keys[GLFW_KEY_SPACE] && !KeysProcessed[GLFW_KEY_SPACE]) {  // skip the cutscene
             state = PLAYING;
+            KeysProcessed[GLFW_KEY_SPACE] = true;
+        }
         break;
 
     case PLAYING:
-        if (keyPressed[GLFW_KEY_ESCAPE]) {                             // pause
+        if (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE]) { // pause
             state = PAUSED;
+            KeysProcessed[GLFW_KEY_ESCAPE] = true;
             break;
         }
         if (mouseClicked) {
@@ -186,16 +217,26 @@ void processInput(GLFWwindow* window)
             }
         }
         // TEMPORARY test keys until the waves exist: F1 = win, F2 = lose
-        if (keyPressed[GLFW_KEY_F1]) state = WIN;
-        if (keyPressed[GLFW_KEY_F2]) state = LOSE;
+        if (Keys[GLFW_KEY_F1] && !KeysProcessed[GLFW_KEY_F1]) { state = WIN;  KeysProcessed[GLFW_KEY_F1] = true; }
+        if (Keys[GLFW_KEY_F2] && !KeysProcessed[GLFW_KEY_F2]) { state = LOSE; KeysProcessed[GLFW_KEY_F2] = true; }
         // TEMPORARY test keys until enemies drop coins: C = collect 10 coins, V = spend 10 coins
-        if (keyPressed[GLFW_KEY_C]) { coins += 10; hasCollectedCoins = true; }
-        if (keyPressed[GLFW_KEY_V] && coins >= 10) coins -= 10;
+        if (Keys[GLFW_KEY_C] && !KeysProcessed[GLFW_KEY_C]) {
+            coins += 10; hasCollectedCoins = true;
+            KeysProcessed[GLFW_KEY_C] = true;
+        }
+        if (Keys[GLFW_KEY_V] && !KeysProcessed[GLFW_KEY_V]) {
+            if (coins >= 10) coins -= 10;
+            KeysProcessed[GLFW_KEY_V] = true;
+        }
         break;
 
     case PAUSED:
-        if (keyPressed[GLFW_KEY_ESCAPE] || isClicked(pauseButtons[0], mousePos, mouseClicked))
-            state = PLAYING;                                           // Continue
+        if (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE]) { // Esc = Continue
+            state = PLAYING;
+            KeysProcessed[GLFW_KEY_ESCAPE] = true;
+        }
+        else if (isClicked(pauseButtons[0], mousePos, mouseClicked))   // Continue
+            state = PLAYING;
         else if (isClicked(pauseButtons[1], mousePos, mouseClicked)) { // Restart
             resetGame();
             state = PLAYING;
@@ -227,13 +268,44 @@ void update(float deltaTime)
     }
     else if (state == PLAYING) {
         gameTime += deltaTime;
-        // move the players to the right (Defense players never move)
-        for (size_t i = 0; i < players.size(); i++) {
-            if (players[i].type == DEFENSE) continue;
-            players[i].x += PLAYER_SPEED * deltaTime;
-            if (players[i].x > PLAYER_END_X) players[i].x = PLAYER_END_X;   // reached the right end
+        // 1) spawn a new enemy every SPAWN_INTERVAL seconds (temporary, waves come later)
+        spawnTimer += deltaTime;
+        if (spawnTimer >= SPAWN_INTERVAL) {
+            spawnTimer = 0.0f;
+            spawnEnemy();
         }
-        // later: enemies, attacks, waves ...
+
+        // 2) find who is blocked: a player and an enemy that collide BOTH stop.
+        //    (we check everything first, then move, so nobody gets a head start)
+        std::vector<bool> playerBlocked(players.size(), false);
+        std::vector<bool> enemyBlocked(enemies.size(), false);
+        for (size_t i = 0; i < players.size(); i++)
+            for (size_t j = 0; j < enemies.size(); j++)
+                if (CheckCollision(players[i], enemies[j])) {
+                    playerBlocked[i] = true;
+                    enemyBlocked[j] = true;
+                }
+
+        // 3) move the players to the right (Defense players never move)
+        for (size_t i = 0; i < players.size(); i++) {
+            if (playerBlocked[i]) continue;
+            players[i].Position += players[i].Velocity * deltaTime;   // Defense has Velocity (0, 0)
+            if (players[i].Position.x + players[i].Size.x > PLAYER_END_X)
+                players[i].Position.x = PLAYER_END_X - players[i].Size.x;   // reached the right end
+        }
+
+        // 4) move the enemies to the left
+        for (size_t j = 0; j < enemies.size(); j++) {
+            if (enemyBlocked[j]) continue;
+            enemies[j].Position += enemies[j].Velocity * deltaTime;   // Velocity.x is negative (walks left)
+        }
+
+        // 5) an enemy reached the home base -> we lose (update() does nothing in LOSE,
+        //    so everything in the scene stops)
+        for (size_t j = 0; j < enemies.size(); j++)
+            if (enemies[j].Position.x <= FIELD_LEFT)
+                state = LOSE;
+        // later: attacks, damage, waves ...
     }
     // PAUSED / WIN / LOSE / MAIN_MENU: nothing moves, so the game stays frozen
 }
@@ -256,11 +328,15 @@ void drawGame(float t) {
     // home base placeholder (textured stone)
     drawRect(0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, rgb(0x9C7A4C));   // (home base model added later)
 
-    // players: draw the top lane first so lower lanes are drawn in front of it
-    for (int lane = 0; lane < NUM_LANES; lane++)
+    // characters: draw the top lane first so lower lanes are drawn in front of it
+    for (int lane = 0; lane < NUM_LANES; lane++) {
         for (size_t i = 0; i < players.size(); i++)
-            if (players[i].lane == lane)
-                drawPlayer(players[i], laneGroundY(lane));
+            if (players[i].Lane == lane)
+                players[i].Draw();
+        for (size_t j = 0; j < enemies.size(); j++)
+            if (enemies[j].Lane == lane)
+                enemies[j].Draw();
+    }
 
     // UI bar at the top
     drawRect(0, 640, SCREEN_W, 80, rgb(0xE8D9B0));
@@ -324,6 +400,8 @@ void render() {
 // ---------------------------------------------------------------- main
 int main()
 {
+    srand((unsigned int)time(NULL));   // different random lanes / enemy types every game
+
     if (!glfwInit()) return -1;
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
@@ -367,9 +445,8 @@ int main()
         processInput(window);
         update(deltaTime);
 
-        // the clicks / key presses of this frame are used, clear them for the next frame
+        // the click of this frame is used, clear it for the next frame
         mouseClicked = false;
-        for (int k = 0; k <= GLFW_KEY_LAST; k++) keyPressed[k] = false;
 
         glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);

@@ -1,9 +1,10 @@
-// players.h - the Player struct and how players are drawn.
+// players.h - the Player class and how players are drawn.
 // Sarah: replace the inside of drawPlayerModel() with the real themed models.
 // Draw everything relative to the feet at (0, 0) using the "model" matrix,
 // then the same model works for the card icon AND the big player in the lane.
 #pragma once
 #include "renderer.h"
+#include "game_object.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -11,14 +12,35 @@ enum PlayerType { MELEE, RANGED, DEFENSE };
 
 // health from the project description: Melee 5 lives, Ranged 5 lives, Defense 7 hits
 const int PLAYER_MAX_HP[3] = { 5, 5, 7 };
-const float PLAYER_SPEED = 40.0f;   // pixels per second (Defense does not move)
+const float PLAYER_SPEED = 40.0f;                 // pixels per second (Defense does not move)
+const glm::vec2 PLAYER_SIZE(36.0f, 72.0f);        // size of the collision box
 
-struct Player {
-    PlayerType type;
-    int lane;        // 0 = top lane. a player never changes lane
-    float x;         // position of the feet along the lane
-    int hp;
-    int maxHp;
+void drawPlayerModel(const glm::mat4& model, PlayerType type);
+void drawHealthBar(float centerX, float y, int hp, int maxHp, glm::vec4 fullColor);
+
+// a player is a GameObject (Position, Size, Velocity) + its type, lane and health
+class Player : public GameObject
+{
+public:
+    PlayerType Type;
+    int        Lane;        // 0 = top lane. a player never changes lane
+    int        Health, MaxHealth;
+
+    Player(PlayerType type, int lane, glm::vec2 pos)
+        : GameObject(pos, PLAYER_SIZE, glm::vec2(type == DEFENSE ? 0.0f : PLAYER_SPEED, 0.0f)),
+          Type(type), Lane(lane), Health(PLAYER_MAX_HP[type]), MaxHealth(PLAYER_MAX_HP[type]) { }
+
+    // draws the player standing on the bottom of its box
+    void Draw()
+    {
+        float centerX = Position.x + Size.x / 2.0f;
+        float groundY = Position.y;
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(centerX, groundY, 0.0f));
+        model = glm::scale(model, glm::vec3(1.8f, 1.8f, 1.0f));   // the placeholder is drawn small, scale it up
+        drawEllipse(centerX, groundY, 22, 5, rgb(0x000000, 0.25f));   // shadow on the ground
+        drawPlayerModel(model, Type);
+        drawHealthBar(centerX, groundY + 80, Health, MaxHealth, rgb(0x4CD964));
+    }
 };
 
 // placeholder model built from simple shapes, feet at (0, 0), about 40 px tall.
@@ -62,13 +84,4 @@ void drawHealthBar(float centerX, float y, int hp, int maxHp, glm::vec4 fullColo
         glm::vec4 c = (i < hp) ? fullColor : rgb(0x555555);
         drawRect(startX + i * (pip + gap), y, pip, pip, c);
     }
-}
-
-// draws one player standing in its lane. groundY = y of the lane's ground
-void drawPlayer(const Player& p, float groundY) {
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(p.x, groundY, 0.0f));
-    model = glm::scale(model, glm::vec3(1.8f, 1.8f, 1.0f));   // the placeholder is drawn small, scale it up
-    drawEllipse(p.x, groundY, 22, 5, rgb(0x000000, 0.25f));    // shadow on the ground
-    drawPlayerModel(model, p.type);
-    drawHealthBar(p.x, groundY + 80, p.hp, p.maxHp, rgb(0x4CD964));
 }

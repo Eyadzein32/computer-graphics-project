@@ -38,6 +38,6 @@ void drawButtons(const Button* buttons, int count, glm::vec2 mouse) {
 // dark see-through layer over the (frozen) game + a panel with a title
 void drawMenuPanel(const std::string& title, glm::vec4 titleColor) {
     drawRect(0, 0, 1280, 720, glm::vec4(0.0f, 0.0f, 0.0f, 0.6f));      // darken the game behind
-    drawRoundRect(440, 170, 400, 400, 20, rgb(0x3A2410, 0.95f));        // panel
+    drawRoundRect(440, 170, 400, 400, 20, rgb(0x3A2410));               // panel (solid: see-through pieces would overlap at the corners)
     drawTextShadow(title, 640, 500, 52, titleColor, ALIGN_CENTER);
 }
