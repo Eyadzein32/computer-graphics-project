@@ -1,0 +1,55 @@
+# ---- Build output ----
+build/
+out/
+bin/
+obj/
+Debug/
+Release/
+x64/
+x86/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# ---- Compiled files ----
+*.exe
+*.out
+*.app
+*.o
+*.obj.tmp
+*.lib
+*.a
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.idb
+*.ipch
+*.pch
+*.tlog
+*.lastbuildstate
+
+# Note: *.obj is NOT ignored here because .obj is also a 3D model format.
+# Compiler .obj files end up in Debug/ Release/ x64/ build/ which are ignored above.
+
+# ---- IDE / editor ----
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+
+# ---- OS junk ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Blender backups ----
+*.blend1
+*.blend2
