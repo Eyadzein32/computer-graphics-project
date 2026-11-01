@@ -10,6 +10,7 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -20,6 +21,7 @@
 #include "players.h"
 #include "enemies.h"
 #include "game_object.h"
+#include "projectile.h"
 
 const int SCREEN_W = 1280;
 const int SCREEN_H = 720;
@@ -146,7 +148,7 @@ void placePlayer(PlayerType type, int lane) {
 // ---------------------------------------------------------------- enemies
 std::vector<Enemy> enemies;
 const float ENEMY_START_X = SCREEN_W - 10;   // enemies appear at the right edge
-float spawnTimer = 0.0f;
+float spawnTimer = 1.0f;   // counts down to the next enemy
 const float SPAWN_INTERVAL = 6.0f;   // TEMPORARY: one enemy every 6 s until the waves are made (Step 6)
 
 // creates an enemy of a random type in a random lane at the right edge
@@ -155,6 +157,30 @@ void spawnEnemy() {
     int lane = rand() % NUM_LANES;              // random lane 0..3
     glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE.x, laneGroundY(lane));
     enemies.push_back(Enemy(type, lane, pos));
+}
+
+// ---------------------------------------------------------------- projectiles
+std::vector<Projectile> projectiles;
+
+// Ranged player shoots an arrow to the right, at chest height
+void shootArrow(const Player& p) {
+    glm::vec2 size(26.0f, 8.0f);
+    glm::vec2 pos(p.Position.x + p.Size.x, p.Position.y + 36.0f);
+    projectiles.push_back(Projectile(ARROW, pos, size, glm::vec2(ARROW_SPEED, 0.0f), PLAYER_DAMAGE, true));
+}
+
+// Easy enemy: shot at HEAD height (comes from above), Medium enemy: shot along the GROUND (from below)
+void shootEnemyShot(const Enemy& e) {
+    if (e.Type == EASY) {
+        glm::vec2 size(26.0f, 8.0f);
+        glm::vec2 pos(e.Position.x - size.x, e.Position.y + 54.0f);
+        projectiles.push_back(Projectile(HIGH_SHOT, pos, size, glm::vec2(-HIGH_SHOT_SPEED, 0.0f), ENEMY_DAMAGE[EASY], false));
+    }
+    else if (e.Type == MEDIUM) {
+        glm::vec2 size(14.0f, 14.0f);
+        glm::vec2 pos(e.Position.x - size.x, e.Position.y + 2.0f);
+        projectiles.push_back(Projectile(LOW_SHOT, pos, size, glm::vec2(-LOW_SHOT_SPEED, 0.0f), ENEMY_DAMAGE[MEDIUM], false));
+    }
 }
 
 // collisions: CheckCollision() (AABB - AABB) is in game_object.h, exactly like the book.
@@ -169,7 +195,8 @@ void resetGame() {
     hasCollectedCoins = false;
     players.clear();
     enemies.clear();
-    spawnTimer = SPAWN_INTERVAL - 1.0f;   // the first enemy comes after 1 second
+    projectiles.clear();
+    spawnTimer = 1.0f;   // the first enemy comes after 1 second
 }
 
 // ---------------------------------------------------------------- processInput
@@ -269,43 +296,123 @@ void update(float deltaTime)
     else if (state == PLAYING) {
         gameTime += deltaTime;
         // 1) spawn a new enemy every SPAWN_INTERVAL seconds (temporary, waves come later)
-        spawnTimer += deltaTime;
-        if (spawnTimer >= SPAWN_INTERVAL) {
-            spawnTimer = 0.0f;
+        spawnTimer -= deltaTime;
+        if (spawnTimer <= 0.0f) {
             spawnEnemy();
+            spawnTimer = SPAWN_INTERVAL;
         }
 
         // 2) find who is blocked: a player and an enemy that collide BOTH stop.
         //    (we check everything first, then move, so nobody gets a head start)
-        std::vector<bool> playerBlocked(players.size(), false);
-        std::vector<bool> enemyBlocked(enemies.size(), false);
-        for (size_t i = 0; i < players.size(); i++)
-            for (size_t j = 0; j < enemies.size(); j++)
-                if (CheckCollision(players[i], enemies[j])) {
-                    playerBlocked[i] = true;
-                    enemyBlocked[j] = true;
+        for (Player& player : players) player.Blocked = false;
+        for (Enemy& enemy : enemies)    enemy.Blocked = false;
+        for (Player& player : players)
+            for (Enemy& enemy : enemies)
+                if (CheckCollision(player, enemy)) {
+                    player.Blocked = true;
+                    enemy.Blocked = true;
                 }
 
         // 3) move the players to the right (Defense players never move)
-        for (size_t i = 0; i < players.size(); i++) {
-            if (playerBlocked[i]) continue;
-            players[i].Position += players[i].Velocity * deltaTime;   // Defense has Velocity (0, 0)
-            if (players[i].Position.x + players[i].Size.x > PLAYER_END_X)
-                players[i].Position.x = PLAYER_END_X - players[i].Size.x;   // reached the right end
+        for (Player& player : players) {
+            if (player.Blocked) continue;
+            player.Position += player.Velocity * deltaTime;   // Defense has Velocity (0, 0)
+            if (player.Position.x + player.Size.x > PLAYER_END_X)
+                player.Position.x = PLAYER_END_X - player.Size.x;   // reached the right end
         }
 
         // 4) move the enemies to the left
-        for (size_t j = 0; j < enemies.size(); j++) {
-            if (enemyBlocked[j]) continue;
-            enemies[j].Position += enemies[j].Velocity * deltaTime;   // Velocity.x is negative (walks left)
+        for (Enemy& enemy : enemies)
+            if (!enemy.Blocked)
+                enemy.Position += enemy.Velocity * deltaTime;   // Velocity.x is negative (walks left)
+
+        // 5) attacks. The AttackTimer counts down (like the book's PowerUp Duration);
+        //    at 0 the character attacks, even if nobody is in front of it.
+        for (Player& player : players) {
+            if (player.Type == DEFENSE) continue;            // Defense never attacks
+            player.AttackTimer -= deltaTime;
+            if (player.AttackTimer > 0.0f) continue;
+            player.AttackTimer = PLAYER_ATTACK_COOLDOWN[player.Type];
+            if (player.Type == RANGED)
+                shootArrow(player);
+            else {                                           // MELEE: hit an enemy we are touching
+                for (Enemy& enemy : enemies)
+                    if (!enemy.Destroyed && CheckCollision(player, enemy)) {
+                        enemy.Health -= PLAYER_DAMAGE;
+                        break;                               // one enemy per hit
+                    }
+            }
+        }
+        for (Enemy& enemy : enemies) {
+            enemy.AttackTimer -= deltaTime;
+            if (enemy.AttackTimer > 0.0f) continue;
+            enemy.AttackTimer = ENEMY_ATTACK_COOLDOWN[enemy.Type];
+            if (enemy.Type == HARD) {                        // melee: hit a player we are touching (2 damage)
+                for (Player& player : players)
+                    if (!player.Destroyed && CheckCollision(player, enemy)) {
+                        player.Health -= ENEMY_DAMAGE[HARD];
+                        break;
+                    }
+            }
+            else
+                shootEnemyShot(enemy);                       // EASY = high shot, MEDIUM = low shot
         }
 
-        // 5) an enemy reached the home base -> we lose (update() does nothing in LOSE,
+        // 6) move the projectiles and check what they hit (CheckCollision, like the book).
+        //    A shot hits the FIRST character in its way, so a Defense player in front
+        //    protects the players behind it.
+        for (Projectile& projectile : projectiles) {
+            projectile.Position += projectile.Velocity * deltaTime;
+            if (projectile.FromPlayer) {
+                Enemy* target = nullptr;                     // closest enemy in front of the arrow
+                for (Enemy& enemy : enemies)
+                    if (!enemy.Destroyed && CheckCollision(projectile, enemy))
+                        if (target == nullptr || enemy.Position.x < target->Position.x)
+                            target = &enemy;
+                if (target != nullptr) {
+                    target->Health -= projectile.Damage;
+                    projectile.Destroyed = true;             // the arrow disappears on hit
+                }
+            }
+            else {
+                Player* target = nullptr;                    // closest player in front of the shot
+                for (Player& player : players)
+                    if (!player.Destroyed && CheckCollision(projectile, player))
+                        if (target == nullptr || player.Position.x > target->Position.x)
+                            target = &player;
+                if (target != nullptr) {
+                    target->Health -= projectile.Damage;
+                    projectile.Destroyed = true;
+                }
+            }
+            // flew off the screen or reached the home base
+            if (projectile.Position.x > SCREEN_W || projectile.Position.x + projectile.Size.x < FIELD_LEFT)
+                projectile.Destroyed = true;
+        }
+
+        // 7) characters with no health left are destroyed
+        for (Player& player : players)
+            if (player.Health <= 0) player.Destroyed = true;
+        for (Enemy& enemy : enemies)
+            if (enemy.Health <= 0) enemy.Destroyed = true;   // later: drop a coin here
+
+        // 8) remove everything that was destroyed (same as the book's Powerups chapter)
+        players.erase(std::remove_if(players.begin(), players.end(),
+            [](const Player& player) { return player.Destroyed; }
+        ), players.end());
+        enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
+            [](const Enemy& enemy) { return enemy.Destroyed; }
+        ), enemies.end());
+        projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(),
+            [](const Projectile& projectile) { return projectile.Destroyed; }
+        ), projectiles.end());
+
+        // 9) an enemy reached the home base -> we lose (update() does nothing in LOSE,
         //    so everything in the scene stops)
-        for (size_t j = 0; j < enemies.size(); j++)
-            if (enemies[j].Position.x <= FIELD_LEFT)
+        for (Enemy& enemy : enemies)
+            if (enemy.Position.x <= FIELD_LEFT)
                 state = LOSE;
-        // later: attacks, damage, waves ...
+        // later: coins from enemies, jump / duck, waves ...
     }
     // PAUSED / WIN / LOSE / MAIN_MENU: nothing moves, so the game stays frozen
 }
@@ -330,13 +437,16 @@ void drawGame(float t) {
 
     // characters: draw the top lane first so lower lanes are drawn in front of it
     for (int lane = 0; lane < NUM_LANES; lane++) {
-        for (size_t i = 0; i < players.size(); i++)
-            if (players[i].Lane == lane)
-                players[i].Draw();
-        for (size_t j = 0; j < enemies.size(); j++)
-            if (enemies[j].Lane == lane)
-                enemies[j].Draw();
+        for (Player& player : players)
+            if (player.Lane == lane)
+                player.Draw();
+        for (Enemy& enemy : enemies)
+            if (enemy.Lane == lane)
+                enemy.Draw();
     }
+    // projectiles on top of the characters
+    for (Projectile& projectile : projectiles)
+        projectile.Draw();
 
     // UI bar at the top
     drawRect(0, 640, SCREEN_W, 80, rgb(0xE8D9B0));
