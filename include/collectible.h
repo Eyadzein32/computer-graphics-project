@@ -1,5 +1,6 @@
 // collectible.h - emerald dropped by dead enemies
-#pragma once
+#ifndef COLLECTIBLE_H
+#define COLLECTIBLE_H
 #include "renderer.h"
 #include "textures.h"
 #include "game_object.h"
@@ -23,7 +24,9 @@ public:
     void Draw(float t)
     {
         float bob = 4.0f + 4.0f * sinf(t * 3.0f + Position.x);
-        drawEllipse(Position.x + Size.x / 2, Position.y, 9, 3, rgb(0x000000, 0.25f));   // shadow
+        drawEllipse(Position.x + Size.x / 2, Position.y, 9, 3, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));   // shadow
         drawSprite(emeraldTex, Position.x, Position.y + bob, Size.x, Size.y);
     }
 };
+
+#endif

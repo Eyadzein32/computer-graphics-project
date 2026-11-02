@@ -1,5 +1,6 @@
 // renderer.h - drawing functions
-#pragma once
+#ifndef RENDERER_H
+#define RENDERER_H
 #include <glad/glad.h>
 #include "shader.h"
 #include "font_data.h"
@@ -40,8 +41,6 @@ out vec4 FragColor;
 in vec2 TexCoord;
 
 uniform vec4 color;          // main colour
-uniform bool useGradient;    // vertical gradient from color (bottom) to color2 (top)
-uniform vec4 color2;
 uniform bool useTexture;
 uniform sampler2D texture1;
 uniform vec4 tintColor;      // red when a character is hurt
@@ -51,13 +50,11 @@ uniform bool grayscale;      // for locked cards
 void main()
 {
     vec4 c = color;
-    if (useGradient)
-        c = mix(color, color2, TexCoord.y);
     if (useTexture)
         c = c * texture(texture1, TexCoord);
     c.rgb = mix(c.rgb, tintColor.rgb, tintAmount);
     if (grayscale) {
-        float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+        float g = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
         c.rgb = vec3(g);
     }
     FragColor = c;
@@ -65,10 +62,6 @@ void main()
 )";
 
 // ---- helpers ----
-// makes a colour from a hex code
-inline glm::vec4 rgb(unsigned int hex, float alpha = 1.0f) {
-    return glm::vec4(((hex >> 16) & 0xFF) / 255.0f, ((hex >> 8) & 0xFF) / 255.0f, (hex & 0xFF) / 255.0f, alpha);
-}
 
 enum TextAlign { ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT };
 
@@ -76,10 +69,7 @@ enum TextAlign { ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT };
 Shader shader;
 unsigned int quadVAO, quadVBO, quadEBO;
 unsigned int circleVAO, circleVBO;
-unsigned int triangleVAO, triangleVBO;
-unsigned int polyVAO, polyVBO;          // for custom shapes
 const int CIRCLE_SEGMENTS = 48;
-const int MAX_POLY_POINTS = 64;
 unsigned int fontTexture;
 
 // position and texture coords layout
@@ -193,27 +183,6 @@ void initRenderer(float screenWidth, float screenHeight) {
     glBufferData(GL_ARRAY_BUFFER, circleVertices.size() * sizeof(float), circleVertices.data(), GL_STATIC_DRAW);
     setVertexAttributes();
 
-    // triangle
-    float triangleVertices[] = {
-        -0.5f, -0.5f, 0.0f,   0.0f, 0.0f,
-         0.5f, -0.5f, 0.0f,   1.0f, 0.0f,
-         0.0f,  0.5f, 0.0f,   0.5f, 1.0f
-    };
-    glGenVertexArrays(1, &triangleVAO);
-    glGenBuffers(1, &triangleVBO);
-    glBindVertexArray(triangleVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, triangleVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(triangleVertices), triangleVertices, GL_STATIC_DRAW);
-    setVertexAttributes();
-
-    // custom polygon buffer
-    glGenVertexArrays(1, &polyVAO);
-    glGenBuffers(1, &polyVBO);
-    glBindVertexArray(polyVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, polyVBO);
-    glBufferData(GL_ARRAY_BUFFER, MAX_POLY_POINTS * 5 * sizeof(float), NULL, GL_DYNAMIC_DRAW);
-    setVertexAttributes();
-
     glBindVertexArray(0);
 
     createFontTexture();
@@ -241,6 +210,17 @@ void beginFrame() {
     shader.setBool("grayscale", false);
 }
 
+// frees the gpu buffers and the shader at the end
+void cleanupRenderer() {
+    glDeleteVertexArrays(1, &quadVAO);
+    glDeleteBuffers(1, &quadVBO);
+    glDeleteBuffers(1, &quadEBO);
+    glDeleteVertexArrays(1, &circleVAO);
+    glDeleteBuffers(1, &circleVBO);
+    glDeleteTextures(1, &fontTexture);
+    glDeleteProgram(shader.ID);
+}
+
 // ---- effects ----
 void setCamera(const glm::mat4& view) { shader.setMat4("view", view); }
 void setTint(const glm::vec4& color, float amount) { shader.setVec4("tintColor", color); shader.setFloat("tintAmount", amount); }
@@ -248,15 +228,12 @@ void setGrayscale(bool on) { shader.setBool("grayscale", on); }
 
 // ---- core draw call ----
 // draws one basic shape
-enum ShapeType { SHAPE_QUAD, SHAPE_CIRCLE, SHAPE_TRIANGLE };
+enum ShapeType { SHAPE_QUAD, SHAPE_CIRCLE };
 
 void drawShape(ShapeType shape, const glm::mat4& model, const glm::vec4& color,
-                      unsigned int texture = 0, glm::vec4 texRect = glm::vec4(0, 0, 1, 1),
-                      bool gradient = false, glm::vec4 color2 = glm::vec4(0)) {
+                      unsigned int texture = 0, glm::vec4 texRect = glm::vec4(0, 0, 1, 1)) {
     shader.setMat4("model", model);
     shader.setVec4("color", color);
-    shader.setBool("useGradient", gradient);
-    shader.setVec4("color2", color2);
     shader.setBool("useTexture", texture != 0);
     shader.setVec4("texRect", texRect);
     if (texture != 0) {
@@ -266,12 +243,9 @@ void drawShape(ShapeType shape, const glm::mat4& model, const glm::vec4& color,
     if (shape == SHAPE_QUAD) {
         glBindVertexArray(quadVAO);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-    } else if (shape == SHAPE_CIRCLE) {
+    } else {
         glBindVertexArray(circleVAO);
         glDrawArrays(GL_TRIANGLE_FAN, 0, CIRCLE_SEGMENTS + 2);
-    } else {
-        glBindVertexArray(triangleVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 }
 
@@ -288,20 +262,6 @@ void drawRect(const glm::mat4& parent, float x, float y, float w, float h, const
 }
 void drawRect(float x, float y, float w, float h, const glm::vec4& color) { drawRect(glm::mat4(1.0f), x, y, w, h, color); }
 
-// rectangle with a gradient
-void drawGradientRect(const glm::mat4& parent, float x, float y, float w, float h, const glm::vec4& bottom, const glm::vec4& top) {
-    drawShape(SHAPE_QUAD, placeShape(parent, x + w / 2, y + h / 2, w, h), bottom, 0, glm::vec4(0, 0, 1, 1), true, top);
-}
-void drawGradientRect(float x, float y, float w, float h, const glm::vec4& bottom, const glm::vec4& top) { drawGradientRect(glm::mat4(1.0f), x, y, w, h, bottom, top); }
-
-// rectangle outline
-void drawRectOutline(float x, float y, float w, float h, float thickness, const glm::vec4& color) {
-    drawRect(x, y, w, thickness, color);
-    drawRect(x, y + h - thickness, w, thickness, color);
-    drawRect(x, y, thickness, h, color);
-    drawRect(x + w - thickness, y, thickness, h, color);
-}
-
 // ellipse and circle
 void drawEllipse(const glm::mat4& parent, float cx, float cy, float rx, float ry, const glm::vec4& color) {
     drawShape(SHAPE_CIRCLE, placeShape(parent, cx, cy, rx * 2, ry * 2), color);
@@ -309,41 +269,6 @@ void drawEllipse(const glm::mat4& parent, float cx, float cy, float rx, float ry
 void drawEllipse(float cx, float cy, float rx, float ry, const glm::vec4& color) { drawEllipse(glm::mat4(1.0f), cx, cy, rx, ry, color); }
 void drawCircle(const glm::mat4& parent, float cx, float cy, float r, const glm::vec4& color) { drawEllipse(parent, cx, cy, r, r, color); }
 void drawCircle(float cx, float cy, float r, const glm::vec4& color) { drawEllipse(glm::mat4(1.0f), cx, cy, r, r, color); }
-
-// triangle pointing up
-void drawTriangle(const glm::mat4& parent, float cx, float cy, float w, float h, const glm::vec4& color) {
-    drawShape(SHAPE_TRIANGLE, placeShape(parent, cx, cy, w, h), color);
-}
-void drawTriangle(float cx, float cy, float w, float h, const glm::vec4& color) { drawTriangle(glm::mat4(1.0f), cx, cy, w, h, color); }
-
-// shape from a list of points
-void drawPolygon(const glm::mat4& parent, const std::vector<glm::vec2>& points, const glm::vec4& color) {
-    if (points.size() < 3 || points.size() > (size_t)MAX_POLY_POINTS) return;
-    std::vector<float> data;
-    for (size_t i = 0; i < points.size(); i++)
-        data.insert(data.end(), { points[i].x, points[i].y, 0.0f, 0.5f, 0.5f });
-    glBindBuffer(GL_ARRAY_BUFFER, polyVBO);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, data.size() * sizeof(float), data.data());
-    shader.setMat4("model", parent);
-    shader.setVec4("color", color);
-    shader.setBool("useGradient", false);
-    shader.setBool("useTexture", false);
-    shader.setVec4("texRect", glm::vec4(0, 0, 1, 1));
-    glBindVertexArray(polyVAO);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, (GLsizei)points.size());
-}
-void drawPolygon(const std::vector<glm::vec2>& points, const glm::vec4& color) { drawPolygon(glm::mat4(1.0f), points, color); }
-
-// thick line between two points
-void drawLine(const glm::mat4& parent, float x1, float y1, float x2, float y2, float thickness, const glm::vec4& color) {
-    float dx = x2 - x1, dy = y2 - y1;
-    float length = sqrtf(dx * dx + dy * dy);
-    glm::mat4 model = glm::translate(parent, glm::vec3((x1 + x2) / 2, (y1 + y2) / 2, 0.0f));
-    model = glm::rotate(model, atan2f(dy, dx), glm::vec3(0.0f, 0.0f, 1.0f));
-    model = glm::scale(model, glm::vec3(length, thickness, 1.0f));
-    drawShape(SHAPE_QUAD, model, color);
-}
-void drawLine(float x1, float y1, float x2, float y2, float thickness, const glm::vec4& color) { drawLine(glm::mat4(1.0f), x1, y1, x2, y2, thickness, color); }
 
 // rectangle with round corners
 void drawRoundRect(float x, float y, float w, float h, float r, const glm::vec4& color) {
@@ -365,8 +290,10 @@ void drawTexturedRect(unsigned int texture, float x, float y, float w, float h, 
 // draws a picture on a rectangle
 void drawSprite(const glm::mat4& parent, unsigned int texture, float x, float y, float w, float h,
                 bool flipX = false, const glm::vec4& color = glm::vec4(1.0f)) {
-    glm::vec4 texRect = flipX ? glm::vec4(1, 0, -1, 1) : glm::vec4(0, 0, 1, 1);
-    drawShape(SHAPE_QUAD, placeShape(parent, x + w / 2, y + h / 2, w, h), color, texture, texRect);
+    glm::mat4 model = placeShape(parent, x + w / 2, y + h / 2, w, h);
+    if (flipX)
+        model = glm::scale(model, glm::vec3(-1.0f, 1.0f, 1.0f));   // mirror it to look the other way
+    drawShape(SHAPE_QUAD, model, color, texture);
 }
 void drawSprite(unsigned int texture, float x, float y, float w, float h, bool flipX = false, const glm::vec4& color = glm::vec4(1.0f)) {
     drawSprite(glm::mat4(1.0f), texture, x, y, w, h, flipX, color);
@@ -419,3 +346,5 @@ void drawTextShadow(const std::string& text, float x, float y, float size, const
     drawText(text, x + size * 0.06f, y - size * 0.06f, size, glm::vec4(0, 0, 0, 0.55f * color.a), align);
     drawText(text, x, y, size, color, align);
 }
+
+#endif

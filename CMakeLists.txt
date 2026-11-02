@@ -39,9 +39,8 @@ if(WIN32)
             $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 endif()
 
-# Lets the code find shaders/ and assets/ no matter where the .exe is built
+# Lets the code find assets/ no matter where the .exe is built
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders/"
     ASSET_DIR="${CMAKE_SOURCE_DIR}/assets/")
 
 # Make it the startup project in Visual Studio

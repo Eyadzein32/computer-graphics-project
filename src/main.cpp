@@ -250,8 +250,25 @@ void playHurtSound() {
 }
 
 // ---- processInput ----
+// is the mouse over one of the buttons of this menu
+bool mouseOverButton(const Button* buttons, int count) {
+    for (int i = 0; i < count; i++)
+        if (isMouseOver(buttons[i], mousePos)) return true;
+    return false;
+}
+
 void processInput(GLFWwindow* window)
 {
+    // click sound for menu buttons
+    if (mouseClicked) {
+        bool overButton = false;
+        if (state == MAIN_MENU)      overButton = mouseOverButton(mainMenuButtons, 3);
+        if (state == SOUND_SETTINGS) overButton = mouseOverButton(soundButtons, 4);
+        if (state == PAUSED)         overButton = mouseOverButton(pauseButtons, 3);
+        if (state == WIN || state == LOSE) overButton = mouseOverButton(endButtons, 2);
+        if (overButton) playSound("button_click.ogg");
+    }
+
     switch (state) {
     case MAIN_MENU:
         if (isClicked(mainMenuButtons[0], mousePos, mouseClicked)) {   // Start
@@ -582,7 +599,7 @@ void drawWanderingAnimal(unsigned int texture, float centerX, float range, float
     float x = centerX + range * sinf(t * speed);
     bool walkingRight = cosf(t * speed) > 0.0f;          // direction of movement
     float step = fabsf(sinf(t * speed * 8.0f)) * 2.0f;   // small steps
-    drawEllipse(x, FIELD_TOP + 2, w * 0.4f, 4, rgb(0x000000, 0.2f));   // shadow
+    drawEllipse(x, FIELD_TOP + 2, w * 0.4f, 4, glm::vec4(0.0f, 0.0f, 0.0f, 0.2f));   // shadow
     drawSprite(texture, x - w / 2, FIELD_TOP - 2 + step, w, h, walkingRight);
 }
 
@@ -635,18 +652,18 @@ void drawWorld(float t) {
         float y = FIELD_BOTTOM + (NUM_LANES - 1 - i) * LANE_H;   // bottom of lane i
         drawTexturedRect(dirtTex, FIELD_LEFT, y, fieldW, 2 * BLOCK, blocksAcross, 2, glm::vec4(1.0f));
         drawTexturedRect(grassBlockTex, FIELD_LEFT, y + 2 * BLOCK, fieldW, BLOCK, blocksAcross, 1, glm::vec4(1.0f));
-        if (laneSelected[i]) drawRect(FIELD_LEFT, y, fieldW, LANE_H, rgb(0xFFD54A, 0.35f));
+        if (laneSelected[i]) drawRect(FIELD_LEFT, y, fieldW, LANE_H, glm::vec4(1.0f, 0.835f, 0.29f, 0.35f));
         if (i == hover)      drawRect(FIELD_LEFT, y, fieldW, LANE_H, glm::vec4(1, 1, 1, 0.25f));
     }
     // dirt under the last lane
-    drawTexturedRect(dirtTex, FIELD_LEFT, 0, fieldW, FIELD_BOTTOM, blocksAcross, FIELD_BOTTOM / BLOCK, rgb(0xBBBBBB));
+    drawTexturedRect(dirtTex, FIELD_LEFT, 0, fieldW, FIELD_BOTTOM, blocksAcross, FIELD_BOTTOM / BLOCK, glm::vec4(0.733f, 0.733f, 0.733f, 1.0f));
 
     // home base: two houses on top of each other
     float houseH = FIELD_LEFT * 1138.0f / 653.0f;   // keep the picture shape
     drawTexturedRect(cobblestoneTex, 0, 0, FIELD_LEFT, FIELD_TOP, FIELD_LEFT / BLOCK, FIELD_TOP / BLOCK, glm::vec4(1.0f));
     drawSprite(houseTex, 0, 0, FIELD_LEFT, houseH);
     drawSprite(houseTex, 0, houseH, FIELD_LEFT, houseH);
-    drawRect(FIELD_LEFT - 4, 0, 4, FIELD_TOP, rgb(0x000000, 0.3f));   // shadow next to the lanes
+    drawRect(FIELD_LEFT - 4, 0, 4, FIELD_TOP, glm::vec4(0.0f, 0.0f, 0.0f, 0.3f));   // shadow next to the lanes
 }
 
 // fence gates between the lanes
@@ -684,8 +701,8 @@ void drawGame(float t) {
     }
 
     // top bar
-    drawTexturedRect(cobblestoneTex, 0, 640, SCREEN_W, 80, SCREEN_W / 40.0f, 2, rgb(0x777777));
-    drawRect(0, 637, SCREEN_W, 3, rgb(0x1E1E1E));
+    drawTexturedRect(cobblestoneTex, 0, 640, SCREEN_W, 80, SCREEN_W / 40.0f, 2, glm::vec4(0.467f, 0.467f, 0.467f, 1.0f));
+    drawRect(0, 637, SCREEN_W, 3, glm::vec4(0.118f, 0.118f, 0.118f, 1.0f));
 
     // player cards
     for (int i = 0; i < 3; i++) {
@@ -696,29 +713,29 @@ void drawGame(float t) {
 
     // emerald counter
     drawCoinIcon(352, 680, 40);
-    drawTextShadow(std::to_string(coins), 380, 667, 38, rgb(0xFFFFFF));
+    drawTextShadow(std::to_string(coins), 380, 667, 38, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
 
     // wave counter and wave title on breaks
-    drawTextShadow("Wave " + std::to_string(currentWave + 1) + " / " + std::to_string(NUM_WAVES), 470, 667, 32, rgb(0xFFE070));
+    drawTextShadow("Wave " + std::to_string(currentWave + 1) + " / " + std::to_string(NUM_WAVES), 470, 667, 32, glm::vec4(1.0f, 0.878f, 0.439f, 1.0f));
     if (waveBreakTimer > 0.0f)
-        drawTextShadow("Wave " + std::to_string(currentWave + 1), 640, 560, 56, rgb(0xFFE070), ALIGN_CENTER);
+        drawTextShadow("Wave " + std::to_string(currentWave + 1), 640, 560, 56, glm::vec4(1.0f, 0.878f, 0.439f, 1.0f), ALIGN_CENTER);
 
-    drawTextShadow("Click lane(s), then a card   W / Up = jump   S / Down = duck", SCREEN_W - 20, 688, 18, rgb(0xFFFFFF), ALIGN_RIGHT);
-    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = cheat coins", SCREEN_W - 20, 662, 16, rgb(0xDDDDDD), ALIGN_RIGHT);
+    drawTextShadow("Click lane(s), then a card   W / Up = jump   S / Down = duck", SCREEN_W - 20, 688, 18, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), ALIGN_RIGHT);
+    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = cheat coins", SCREEN_W - 20, 662, 16, glm::vec4(0.867f, 0.867f, 0.867f, 1.0f), ALIGN_RIGHT);
 }
 
 void render() {
     switch (state) {
     case MAIN_MENU:
         drawWorld((float)glfwGetTime());                 // world behind the menu
-        drawMenuPanel("TOWER DEFENSE", rgb(0xFFF3D6));   // game title
+        drawMenuPanel("TOWER DEFENSE", glm::vec4(1.0f, 0.953f, 0.839f, 1.0f));   // game title
         drawButtons(mainMenuButtons, 3, mousePos);
         break;
 
     case SOUND_SETTINGS: {
         drawWorld((float)glfwGetTime());
         std::string title = soundMuted ? "Sound: Muted" : "Volume " + std::to_string((int)(soundVolume * 100 + 0.5f)) + "%";
-        drawMenuPanel(title, rgb(0xFFF3D6));
+        drawMenuPanel(title, glm::vec4(1.0f, 0.953f, 0.839f, 1.0f));
         soundButtons[2].label = soundMuted ? "Unmute" : "Mute";
         drawButtons(soundButtons, 4, mousePos);
         break;
@@ -734,19 +751,19 @@ void render() {
 
     case PAUSED:
         drawGame(gameTime);                              // frozen game behind the menu
-        drawMenuPanel("PAUSED", rgb(0xFFF3D6));
+        drawMenuPanel("PAUSED", glm::vec4(1.0f, 0.953f, 0.839f, 1.0f));
         drawButtons(pauseButtons, 3, mousePos);
         break;
 
     case WIN:
         drawGame(gameTime);
-        drawMenuPanel("YOU WIN!", rgb(0x8CF08C));
+        drawMenuPanel("YOU WIN!", glm::vec4(0.549f, 0.941f, 0.549f, 1.0f));
         drawButtons(endButtons, 2, mousePos);
         break;
 
     case LOSE:
         drawGame(gameTime);
-        drawMenuPanel("YOU LOSE", rgb(0xFF7A6A));
+        drawMenuPanel("YOU LOSE", glm::vec4(1.0f, 0.478f, 0.416f, 1.0f));
         drawButtons(endButtons, 2, mousePos);
         break;
     }
@@ -825,6 +842,7 @@ int main()
     }
 
     closeSound();
+    cleanupRenderer();
     glfwTerminate();
     return 0;
 }

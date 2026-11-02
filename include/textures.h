@@ -1,5 +1,6 @@
 // textures.h - all game textures
-#pragma once
+#ifndef TEXTURES_H
+#define TEXTURES_H
 #include "renderer.h"
 #include <string>
 
@@ -82,3 +83,5 @@ void loadGameTextures() {
     pillagerTex      = loadGameTexture("cutscene only/Pillager_cutscene.png");
     houseTex         = loadGameTexture("environment/base 2.png");
 }
+
+#endif

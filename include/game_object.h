@@ -1,5 +1,6 @@
 // game_object.h - base class for game objects
-#pragma once
+#ifndef GAME_OBJECT_H
+#define GAME_OBJECT_H
 #include <glm/glm.hpp>
 
 class GameObject
@@ -27,3 +28,5 @@ bool CheckCollision(GameObject& one, GameObject& two)
     // hit only if both overlap
     return collisionX && collisionY;
 }
+
+#endif

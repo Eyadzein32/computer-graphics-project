@@ -1,5 +1,6 @@
 // cards.h - player cards in the top bar and the coin icon
-#pragma once
+#ifndef CARDS_H
+#define CARDS_H
 #include "renderer.h"
 #include "textures.h"
 #include "players.h"
@@ -30,11 +31,11 @@ void drawCoinIcon(float cx, float cy, float size) {
 
 // lock on locked cards
 void drawLockIcon(float cx, float cy) {
-    drawRect(cx - 9, cy + 4, 3, 9, rgb(0x2A2A2A));        // shackle left
-    drawRect(cx + 6, cy + 4, 3, 9, rgb(0x2A2A2A));        // shackle right
-    drawRect(cx - 9, cy + 12, 18, 3, rgb(0x2A2A2A));      // shackle top
-    drawRoundRect(cx - 12, cy - 10, 24, 16, 3, rgb(0x2A2A2A));   // body
-    drawCircle(cx, cy - 2, 3, rgb(0xBBBBBB));             // keyhole
+    drawRect(cx - 9, cy + 4, 3, 9, glm::vec4(0.165f, 0.165f, 0.165f, 1.0f));        // shackle left
+    drawRect(cx + 6, cy + 4, 3, 9, glm::vec4(0.165f, 0.165f, 0.165f, 1.0f));        // shackle right
+    drawRect(cx - 9, cy + 12, 18, 3, glm::vec4(0.165f, 0.165f, 0.165f, 1.0f));      // shackle top
+    drawRoundRect(cx - 12, cy - 10, 24, 16, 3, glm::vec4(0.165f, 0.165f, 0.165f, 1.0f));   // body
+    drawCircle(cx, cy - 2, 3, glm::vec4(0.733f, 0.733f, 0.733f, 1.0f));             // keyhole
 }
 
 // locked cards are grey
@@ -42,10 +43,10 @@ void drawCard(const Card& c, bool unlocked, bool hovered) {
     if (!unlocked) setGrayscale(true);
 
     // inventory slot look
-    drawRect(c.x - 3, c.y - 3, c.w + 6, c.h + 6, rgb(0x1E1E1E));
-    drawRect(c.x, c.y, c.w, c.h, (unlocked && hovered) ? rgb(0xC6C6C6) : rgb(0x8B8B8B));
-    drawRect(c.x, c.y + c.h - 3, c.w, 3, rgb(0x373737));     // top edge
-    drawRect(c.x + c.w - 3, c.y, 3, c.h, rgb(0xD8D8D8));     // right edge
+    drawRect(c.x - 3, c.y - 3, c.w + 6, c.h + 6, glm::vec4(0.118f, 0.118f, 0.118f, 1.0f));
+    drawRect(c.x, c.y, c.w, c.h, (unlocked && hovered) ? glm::vec4(0.776f, 0.776f, 0.776f, 1.0f) : glm::vec4(0.545f, 0.545f, 0.545f, 1.0f));
+    drawRect(c.x, c.y + c.h - 3, c.w, 3, glm::vec4(0.216f, 0.216f, 0.216f, 1.0f));     // top edge
+    drawRect(c.x + c.w - 3, c.y, 3, c.h, glm::vec4(0.847f, 0.847f, 0.847f, 1.0f));     // right edge
 
     // small player model on the card
     glm::mat4 icon = glm::translate(glm::mat4(1.0f), glm::vec3(c.x + c.w / 2 - 6, c.y + 20, 0.0f));
@@ -54,9 +55,11 @@ void drawCard(const Card& c, bool unlocked, bool hovered) {
 
     // cost
     drawCoinIcon(c.x + 14, c.y + 11, 16);
-    drawTextShadow(std::to_string(PLAYER_COST[c.type]), c.x + 24, c.y + 4, 18, rgb(0xFFFFFF));
+    drawTextShadow(std::to_string(PLAYER_COST[c.type]), c.x + 24, c.y + 4, 18, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
 
     setGrayscale(false);
 
     if (!unlocked) drawLockIcon(c.x + c.w - 16, c.y + c.h - 20);
 }
+
+#endif

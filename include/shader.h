@@ -1,5 +1,6 @@
 // shader.h - shader class
-#pragma once
+#ifndef SHADER_H
+#define SHADER_H
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -60,3 +61,5 @@ private:
         }
     }
 };
+
+#endif

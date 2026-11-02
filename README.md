@@ -8,7 +8,6 @@ Team repo for our Computer Graphics course project (OpenGL / C++).
 |-------------|---------------------------------------------------|
 | `src/`      | `.cpp` source files                               |
 | `include/`  | `.h` / `.hpp` headers                             |
-| `shaders/`  | GLSL shaders (`.vert`, `.frag`, `.glsl`)          |
 | `assets/`   | Textures, models, fonts, sounds                   |
 | `libs/`     | GLFW + GLAD (included) and any extra libraries    |
 | `docs/`     | Report, screenshots, notes                        |
@@ -58,7 +57,6 @@ The full requirements checklist from the project PDF is in [`docs/REQUIREMENTS.m
 ## Where to add code
 
 - New `.cpp` files in `src/` are picked up automatically (re-run CMake / save CMakeLists.txt in VS).
-- Put shaders in `shaders/`. The `SHADER_DIR` path points to this folder, e.g. `std::string(SHADER_DIR) + "player.vert"`.
 - Load assets using the `ASSET_DIR` path, e.g. `std::string(ASSET_DIR) + "textures/wood.png"`.
 
 ## First-time setup (each teammate)

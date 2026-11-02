@@ -1,5 +1,6 @@
 // enemies.h - the enemy class and drawing
-#pragma once
+#ifndef ENEMIES_H
+#define ENEMIES_H
 #include "renderer.h"
 #include "textures.h"
 #include "players.h"   // drawHearts
@@ -48,7 +49,7 @@ public:
         // little bounce while walking
         float step = Blocked ? 0.0f : fabsf(sinf(Position.x * 0.12f)) * 3.0f;
         glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(centerX, groundY + step, 0.0f));
-        drawEllipse(centerX, groundY, Size.x * 0.55f, 5, rgb(0x000000, 0.25f));   // shadow
+        drawEllipse(centerX, groundY, Size.x * 0.55f, 5, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));   // shadow
 
         // redder when low on health
         setTint(glm::vec4(1.0f, 0.0f, 0.0f, 1.0f), 0.7f * (1.0f - (float)Health / MaxHealth));
@@ -85,3 +86,5 @@ void drawEnemyModel(const glm::mat4& model, EnemyType type, float attackPhase) {
         drawSprite(body, ravagerTex, -w / 2, 0, w, h);
     }
 }
+
+#endif

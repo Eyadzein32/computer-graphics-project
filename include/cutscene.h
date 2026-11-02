@@ -1,5 +1,6 @@
 // cutscene.h - the story before the game, space skips it
-#pragma once
+#ifndef CUTSCENE_H
+#define CUTSCENE_H
 #include "renderer.h"
 #include "textures.h"
 #include <glm/glm.hpp>
@@ -39,12 +40,14 @@ void drawSpeechBubble(const std::string& name, const std::string& text, float x,
     float left = glm::clamp(x - w / 2, 10.0f, 1270.0f - w);         // stay on screen
     float bottom = y + 16;
     // border, bubble, tail
-    drawRoundRect(left - 3, bottom - 3, w + 6, h + 6, 16, rgb(0x2A2A2A));
-    drawRoundRect(left, bottom, w, h, 14, rgb(0xFFFFFF));
-    std::vector<glm::vec2> tail = { {x - 12, bottom + 1}, {x + 12, bottom + 1}, {x, y} };
-    drawPolygon(tail, rgb(0xFFFFFF));
-    drawText(name, left + 18, bottom + h - 24, 16, rgb(0x8A5A2B));  // name
-    drawText(shown, left + 20, bottom + 14, size, rgb(0x202020));
+    drawRoundRect(left - 3, bottom - 3, w + 6, h + 6, 16, glm::vec4(0.165f, 0.165f, 0.165f, 1.0f));
+    drawRoundRect(left, bottom, w, h, 14, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
+    // tail: a small square turned 45 degrees, half of it is inside the bubble
+    glm::mat4 tail = glm::translate(glm::mat4(1.0f), glm::vec3(x, bottom, 0.0f));
+    tail = glm::rotate(tail, glm::radians(45.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    drawRect(tail, -11.3f, -11.3f, 22.6f, 22.6f, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
+    drawText(name, left + 18, bottom + h - 24, 16, glm::vec4(0.541f, 0.353f, 0.169f, 1.0f));  // name
+    drawText(shown, left + 20, bottom + 14, size, glm::vec4(0.125f, 0.125f, 0.125f, 1.0f));
 }
 
 // sky, trees, house and ground
@@ -86,7 +89,7 @@ void drawCutscene(float t) {
     float walk = progress(t, 0.0f, 2.5f);
     float steveX = glm::mix(200.0f, 430.0f, walk);
     float steveStep = (walk > 0.0f && walk < 1.0f) ? fabsf(sinf(t * 10.0f)) * 5.0f : 0.0f;
-    drawEllipse(steveX, CUT_GROUND, 40, 8, rgb(0x000000, 0.25f));
+    drawEllipse(steveX, CUT_GROUND, 40, 8, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));
     drawSprite(steveFrontTex, steveX - 42, CUT_GROUND + steveStep, 84, 190);
 
     // ---- enemies walk in ----
@@ -94,8 +97,8 @@ void drawCutscene(float t) {
     float enemyStep = (come > 0.0f && come < 1.0f) ? fabsf(sinf(t * 9.0f)) * 5.0f : 0.0f;
     float skeletonX = glm::mix(1400.0f, 900.0f, come);
     float pillagerX = glm::mix(1550.0f, 1070.0f, come);
-    drawEllipse(skeletonX, CUT_GROUND, 45, 8, rgb(0x000000, 0.25f));
-    drawEllipse(pillagerX, CUT_GROUND, 45, 8, rgb(0x000000, 0.25f));
+    drawEllipse(skeletonX, CUT_GROUND, 45, 8, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));
+    drawEllipse(pillagerX, CUT_GROUND, 45, 8, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));
     drawSprite(skeletonFrontTex, skeletonX - 58, CUT_GROUND + enemyStep, 116, 190);
     drawSprite(pillagerTex, pillagerX - 58, CUT_GROUND + enemyStep, 115, 200);
 
@@ -131,7 +134,7 @@ void drawCutscene(float t) {
     }
     else {
         // the finished golem
-        drawEllipse(golemX, CUT_GROUND, 50, 9, rgb(0x000000, 0.25f));
+        drawEllipse(golemX, CUT_GROUND, 50, 9, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));
         drawSprite(ironGolemTex, golemX - 48, CUT_GROUND, 96, 180);
     }
     // white flash
@@ -151,5 +154,7 @@ void drawCutscene(float t) {
     // fade to black
     if (t > 17.0f)
         drawRect(0, 0, 1280, 720, glm::vec4(0.0f, 0.0f, 0.0f, progress(t, 17.0f, 18.0f)));
-    drawTextShadow("Press SPACE to skip", 1260, 20, 20, rgb(0xFFFFFF), ALIGN_RIGHT);
+    drawTextShadow("Press SPACE to skip", 1260, 20, 20, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), ALIGN_RIGHT);
 }
+
+#endif

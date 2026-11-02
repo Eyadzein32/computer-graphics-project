@@ -1,5 +1,6 @@
 // projectile.h - potions and enemy shots
-#pragma once
+#ifndef PROJECTILE_H
+#define PROJECTILE_H
 #include "renderer.h"
 #include "textures.h"
 #include "game_object.h"
@@ -56,3 +57,5 @@ struct Particle {
     Particle() : Position(0.0f), Velocity(0.0f), Color(1.0f), Life(0.0f) { }
 };
 const float SPLASH_LIFE = 0.4f;   // seconds
+
+#endif

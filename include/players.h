@@ -1,5 +1,6 @@
 // players.h - the player class and drawing
-#pragma once
+#ifndef PLAYERS_H
+#define PLAYERS_H
 #include "renderer.h"
 #include "textures.h"
 #include "game_object.h"
@@ -84,7 +85,7 @@ public:
         if (ducking)
             model = glm::scale(model, glm::vec3(1.0f, DUCK_SCALE, 1.0f));
         float jumpHeight = feetY - GroundY;
-        drawEllipse(centerX, GroundY, 22 - jumpHeight * 0.15f, 5, rgb(0x000000, 0.25f));   // shadow
+        drawEllipse(centerX, GroundY, 22 - jumpHeight * 0.15f, 5, glm::vec4(0.0f, 0.0f, 0.0f, 0.25f));   // shadow
 
         // redder when low on health
         setTint(glm::vec4(1.0f, 0.0f, 0.0f, 1.0f), 0.7f * (1.0f - (float)Health / MaxHealth));
@@ -129,3 +130,5 @@ void drawHearts(float centerX, float y, int hp, int maxHp) {
         drawSprite(tex, startX + i * (size + gap), y, size, size);
     }
 }
+
+#endif

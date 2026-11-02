@@ -1,5 +1,6 @@
 // sound.h - music and sound effects
-#pragma once
+#ifndef SOUND_H
+#define SOUND_H
 #include <irrKlang.h>
 #include <iostream>
 #include <string>
@@ -87,3 +88,5 @@ void closeSound() {
     if (music) music->drop();
     if (SoundEngine) SoundEngine->drop();
 }
+
+#endif
