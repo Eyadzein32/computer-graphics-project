@@ -1,49 +1,62 @@
-// projectile.h - arrows and enemy shots. A Projectile is a GameObject that
+// projectile.h - potions and enemy shots. A Projectile is a GameObject that
 // moves with its Velocity, like the ball in learnopengl's 2D game (BallObject).
 // When it hits something we set Destroyed = true (like the bricks in the book).
 #pragma once
 #include "renderer.h"
+#include "textures.h"
 #include "game_object.h"
 #include <glm/glm.hpp>
-#include <vector>
+#include <glm/gtc/matrix_transform.hpp>
 
 enum ProjectileKind {
-    ARROW,       // shot by the Ranged player, flies right
-    HIGH_SHOT,   // shot by the Easy enemy at head height (dodge it by ducking)
-    LOW_SHOT     // shot by the Medium enemy along the ground (dodge it by jumping)
+    POTION,       // thrown by the Ranged player (Plains Cleric), flies right
+    ARROW,        // shot by the Easy enemy (Skeleton) at head height (dodge it by ducking)
+    WIND_CHARGE   // shot by the Medium enemy (Spider) along the ground (dodge it by jumping)
 };
 
-const float ARROW_SPEED = 300.0f;
-const float HIGH_SHOT_SPEED = 200.0f;
-const float LOW_SHOT_SPEED = 180.0f;
+const float POTION_SPEED = 300.0f;
+const float ARROW_SPEED = 200.0f;
+const float WIND_CHARGE_SPEED = 180.0f;
 
 class Projectile : public GameObject
 {
 public:
     ProjectileKind Kind;
     int  Damage;
-    bool FromPlayer;   // player arrows only hit enemies, enemy shots only hit players
+    bool FromPlayer;   // player potions only hit enemies, enemy shots only hit players
+    float Spin;        // rotation in degrees (potions and wind charges spin while flying)
 
     Projectile(ProjectileKind kind, glm::vec2 pos, glm::vec2 size, glm::vec2 velocity, int damage, bool fromPlayer)
-        : GameObject(pos, size, velocity), Kind(kind), Damage(damage), FromPlayer(fromPlayer) { }
+        : GameObject(pos, size, velocity), Kind(kind), Damage(damage), FromPlayer(fromPlayer), Spin(0.0f) { }
 
+    // the picture is drawn around the centre of the collision box
     void Draw()
     {
-        float x = Position.x, y = Position.y, w = Size.x, h = Size.y;
-        if (Kind == ARROW) {
-            drawRect(x, y + h / 2 - 1.5f, w - 6, 3, rgb(0x7A4A1E));                        // shaft
-            std::vector<glm::vec2> tip = { {x + w, y + h / 2}, {x + w - 8, y + h / 2 + 5}, {x + w - 8, y + h / 2 - 5} };
-            drawPolygon(tip, rgb(0xC0C0C8));                                              // metal tip
-            drawRect(x, y + h / 2 - 4, 5, 8, rgb(0xE0E0E0));                              // feathers
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(Position.x + Size.x / 2, Position.y + Size.y / 2, 0.0f));
+        if (Kind == POTION) {
+            model = glm::rotate(model, glm::radians(Spin), glm::vec3(0.0f, 0.0f, 1.0f));
+            drawSprite(model, potionTex, -11, -11, 22, 22);
         }
-        else if (Kind == HIGH_SHOT) {
-            drawRect(x + 6, y + h / 2 - 1.5f, w - 6, 3, rgb(0x2A1A1A));                    // dark shaft
-            std::vector<glm::vec2> tip = { {x, y + h / 2}, {x + 8, y + h / 2 + 5}, {x + 8, y + h / 2 - 5} };
-            drawPolygon(tip, rgb(0xD03A2A));                                              // red tip (points left)
+        else if (Kind == ARROW) {
+            // in the picture the tip is at the bottom-left (it points down-left, 225 deg);
+            // turn it -45 deg so the tip points LEFT, the way the arrow flies
+            model = glm::rotate(model, glm::radians(-45.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+            drawSprite(model, arrowTex, -17, -17, 34, 34);
         }
-        else { // LOW_SHOT
-            drawCircle(x + w / 2, y + h / 2, w / 2, rgb(0x7A7A7A));                       // stone
-            drawCircle(x + w / 2 - 2, y + h / 2 + 2, w / 5, rgb(0xA8A8A8));               // light spot
+        else { // WIND_CHARGE
+            model = glm::rotate(model, glm::radians(Spin), glm::vec3(0.0f, 0.0f, 1.0f));
+            drawSprite(model, windChargeTex, -12, -12, 24, 24);
         }
     }
 };
+
+// short splash when a potion breaks, like the book's Particle (2D Game -> Particles):
+// it lives for a short time (Life counts down) and fades out.
+struct Particle {
+    glm::vec2 Position, Velocity;
+    glm::vec4 Color;
+    float     Life;
+
+    Particle() : Position(0.0f), Velocity(0.0f), Color(1.0f), Life(0.0f) { }
+};
+const float SPLASH_LIFE = 0.4f;   // seconds

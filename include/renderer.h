@@ -3,7 +3,7 @@
 //  * Hello Triangle   : every basic shape (rectangle, circle, triangle) is stored ONCE
 //                       on the GPU in its own VAO + VBO (the rectangle also uses an EBO).
 //  * Shaders          : one shader program; colour, texture and effects are uniforms.
-//  * Textures         : loadTexture() with stb_image (image files are added later as assets).
+//  * Textures         : loadTexture() with stb_image, the pictures are in assets/textures/.
 //  * Transformations  : each draw call gets a glm "model" matrix (translate/rotate/scale).
 //  * Coordinate Sys.  : projection = glm::ortho(0, 1280, 0, 720) so 1 unit = 1 pixel,
 //                       view = camera (identity unless we move the camera).
@@ -113,9 +113,9 @@ void setVertexAttributes() {
 
 // loads an image file (png/jpg) as a texture - same function as learnopengl.com
 // (Textures chapter / "loadTexture" in later chapters), using stb_image like our lab template.
-// ASSETS ADDED LATER: put the image files in assets/textures/ and load them in initRenderer, e.g.
-//     sandTexture = loadTexture((std::string(ASSET_DIR) + "textures/sand.png").c_str());
-unsigned int loadTexture(const char* path)
+// pixelArt = true for the tiny Minecraft pictures (16x16 blocks): GL_NEAREST keeps the
+// pixels sharp instead of blurring them (Textures chapter -> "Texture Filtering").
+unsigned int loadTexture(const char* path, bool pixelArt = false)
 {
     unsigned int textureID;
     glGenTextures(1, &textureID);
@@ -135,8 +135,14 @@ unsigned int loadTexture(const char* path)
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        if (pixelArt) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+        else {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        }
 
         stbi_image_free(data);
     }
@@ -380,9 +386,27 @@ void drawRoundRect(float x, float y, float w, float h, float r, const glm::vec4&
     drawCircle(x + w - r, y + h - r, r, color);
 }
 
-// rectangle with a texture; repeatX / repeatY = how many times the texture tiles
+// rectangle with a texture; repeatX / repeatY = how many times the texture tiles (GL_REPEAT)
 void drawTexturedRect(unsigned int texture, float x, float y, float w, float h, float repeatX, float repeatY, const glm::vec4& color) {
     drawShape(SHAPE_QUAD, placeShape(glm::mat4(1.0f), x + w / 2, y + h / 2, w, h), color, texture, glm::vec4(0, 0, repeatX, repeatY));
+}
+
+// a sprite = a rectangle showing a picture (learnopengl: 2D Game -> Rendering Sprites).
+// (x, y) = bottom-left corner inside "parent", so sprites can be parts of a hierarchical model.
+// flipX = mirror the picture (e.g. a character looking left instead of right).
+// color multiplies the picture (white = unchanged, alpha < 1 = see-through).
+void drawSprite(const glm::mat4& parent, unsigned int texture, float x, float y, float w, float h,
+                bool flipX = false, const glm::vec4& color = glm::vec4(1.0f)) {
+    glm::vec4 texRect = flipX ? glm::vec4(1, 0, -1, 1) : glm::vec4(0, 0, 1, 1);
+    drawShape(SHAPE_QUAD, placeShape(parent, x + w / 2, y + h / 2, w, h), color, texture, texRect);
+}
+void drawSprite(unsigned int texture, float x, float y, float w, float h, bool flipX = false, const glm::vec4& color = glm::vec4(1.0f)) {
+    drawSprite(glm::mat4(1.0f), texture, x, y, w, h, flipX, color);
+}
+
+// only one part of a picture: texRect = (u, v, width, height) in texture coordinates 0..1
+void drawSpritePart(unsigned int texture, float x, float y, float w, float h, glm::vec4 texRect, const glm::vec4& color = glm::vec4(1.0f)) {
+    drawShape(SHAPE_QUAD, placeShape(glm::mat4(1.0f), x + w / 2, y + h / 2, w, h), color, texture, texRect);
 }
 
 // ------------------------------------------------------------------ text

@@ -16,6 +16,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "renderer.h"
+#include "textures.h"
 #include "menus.h"
 #include "cards.h"
 #include "players.h"
@@ -82,14 +83,15 @@ float cutsceneTimer = 0.0f;  // seconds since the cutscene started
 const float CUTSCENE_LENGTH = 3.0f;   // placeholder length, the real cutscene comes later
 
 // menu buttons: x, y (bottom-left), width, height, label
+// (all of them fit on the oak sign board: x 393..887, y 190..532, see menus.h)
 Button mainMenuButtons[] = {
-    { 510, 300, 260, 56, "Start" },
-    { 510, 220, 260, 56, "Exit" }
+    { 510, 330, 260, 56, "Start" },
+    { 510, 250, 260, 56, "Exit" }
 };
 Button pauseButtons[] = {
-    { 510, 390, 260, 56, "Continue" },
-    { 510, 310, 260, 56, "Restart" },
-    { 510, 230, 260, 56, "Main Menu" }
+    { 510, 370, 260, 56, "Continue" },
+    { 510, 290, 260, 56, "Restart" },
+    { 510, 210, 260, 56, "Main Menu" }
 };
 Button endButtons[] = {       // used by both the Win and the Lose menu
     { 510, 350, 260, 56, "Restart" },
@@ -97,8 +99,12 @@ Button endButtons[] = {       // used by both the Win and the Lose menu
 };
 
 // ---------------------------------------------------------------- playfield (lanes)
+// screen from bottom to top: lanes (y 20..520), the meadow with trees and animals
+// (y 520..640), the top bar with the cards and emeralds (y 640..720)
 const int NUM_LANES = 4;
 const float LANE_H = 125, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
+const float FIELD_TOP = FIELD_BOTTOM + NUM_LANES * LANE_H;   // 520
+const float BLOCK = LANE_H / 3;   // one lane = 3 rows of Minecraft blocks
 bool laneSelected[NUM_LANES] = {};
 
 // y of the ground inside a lane (where the characters' feet are)
@@ -155,32 +161,43 @@ const float SPAWN_INTERVAL = 6.0f;   // TEMPORARY: one enemy every 6 s until the
 void spawnEnemy() {
     EnemyType type = (EnemyType)(rand() % 3);   // 0, 1 or 2 -> EASY, MEDIUM or HARD
     int lane = rand() % NUM_LANES;              // random lane 0..3
-    glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE.x, laneGroundY(lane));
+    glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE[type].x, laneGroundY(lane));
     enemies.push_back(Enemy(type, lane, pos));
 }
 
 // ---------------------------------------------------------------- projectiles
 std::vector<Projectile> projectiles;
+std::vector<Particle> particles;   // potion splashes
 
-// Ranged player shoots an arrow to the right, at chest height
-void shootArrow(const Player& p) {
-    glm::vec2 size(26.0f, 8.0f);
-    glm::vec2 pos(p.Position.x + p.Size.x, p.Position.y + 36.0f);
-    projectiles.push_back(Projectile(ARROW, pos, size, glm::vec2(ARROW_SPEED, 0.0f), PLAYER_DAMAGE, true));
+// Ranged player (Plains Cleric) throws a potion to the right, at chest height
+void throwPotion(const Player& p) {
+    glm::vec2 size(18.0f, 18.0f);
+    glm::vec2 pos(p.Position.x + p.Size.x, p.Position.y + 30.0f);
+    projectiles.push_back(Projectile(POTION, pos, size, glm::vec2(POTION_SPEED, 0.0f), PLAYER_DAMAGE, true));
 }
 
-// Easy enemy: shot at HEAD height (comes from above), Medium enemy: shot along the GROUND (from below)
+// Easy enemy (Skeleton): arrow at HEAD height (comes from above),
+// Medium enemy (Spider): Wind Charge along the GROUND (from below)
 void shootEnemyShot(const Enemy& e) {
     if (e.Type == EASY) {
         glm::vec2 size(26.0f, 8.0f);
-        glm::vec2 pos(e.Position.x - size.x, e.Position.y + 54.0f);
-        projectiles.push_back(Projectile(HIGH_SHOT, pos, size, glm::vec2(-HIGH_SHOT_SPEED, 0.0f), ENEMY_DAMAGE[EASY], false));
+        glm::vec2 pos(e.Position.x - size.x, e.Position.y + 50.0f);
+        projectiles.push_back(Projectile(ARROW, pos, size, glm::vec2(-ARROW_SPEED, 0.0f), ENEMY_DAMAGE[EASY], false));
     }
     else if (e.Type == MEDIUM) {
-        glm::vec2 size(14.0f, 14.0f);
+        glm::vec2 size(16.0f, 16.0f);
         glm::vec2 pos(e.Position.x - size.x, e.Position.y + 2.0f);
-        projectiles.push_back(Projectile(LOW_SHOT, pos, size, glm::vec2(-LOW_SHOT_SPEED, 0.0f), ENEMY_DAMAGE[MEDIUM], false));
+        projectiles.push_back(Projectile(WIND_CHARGE, pos, size, glm::vec2(-WIND_CHARGE_SPEED, 0.0f), ENEMY_DAMAGE[MEDIUM], false));
     }
+}
+
+// a splash where a potion broke
+void spawnSplash(glm::vec2 position) {
+    Particle splash;
+    splash.Position = position;
+    splash.Velocity = glm::vec2(0.0f, 20.0f);   // drifts up a little
+    splash.Life = SPLASH_LIFE;
+    particles.push_back(splash);
 }
 
 // collisions: CheckCollision() (AABB - AABB) is in game_object.h, exactly like the book.
@@ -196,6 +213,7 @@ void resetGame() {
     players.clear();
     enemies.clear();
     projectiles.clear();
+    particles.clear();
     spawnTimer = 1.0f;   // the first enemy comes after 1 second
 }
 
@@ -244,6 +262,22 @@ void processInput(GLFWwindow* window)
             }
         }
         // TEMPORARY test keys until the waves exist: F1 = win, F2 = lose
+        // W / Up = every player in the selected lanes jumps, S / Down = they duck
+        if ((Keys[GLFW_KEY_W] && !KeysProcessed[GLFW_KEY_W]) || (Keys[GLFW_KEY_UP] && !KeysProcessed[GLFW_KEY_UP])) {
+            for (Player& player : players)
+                if (laneSelected[player.Lane] && player.CanJumpOrDuck())
+                    player.JumpTimer = JUMP_TIME;
+            if (Keys[GLFW_KEY_W])  KeysProcessed[GLFW_KEY_W] = true;    // only mark the key that is really pressed
+            if (Keys[GLFW_KEY_UP]) KeysProcessed[GLFW_KEY_UP] = true;
+        }
+        if ((Keys[GLFW_KEY_S] && !KeysProcessed[GLFW_KEY_S]) || (Keys[GLFW_KEY_DOWN] && !KeysProcessed[GLFW_KEY_DOWN])) {
+            for (Player& player : players)
+                if (laneSelected[player.Lane] && player.CanJumpOrDuck())
+                    player.DuckTimer = DUCK_TIME;
+            if (Keys[GLFW_KEY_S])    KeysProcessed[GLFW_KEY_S] = true;
+            if (Keys[GLFW_KEY_DOWN]) KeysProcessed[GLFW_KEY_DOWN] = true;
+        }
+
         if (Keys[GLFW_KEY_F1] && !KeysProcessed[GLFW_KEY_F1]) { state = WIN;  KeysProcessed[GLFW_KEY_F1] = true; }
         if (Keys[GLFW_KEY_F2] && !KeysProcessed[GLFW_KEY_F2]) { state = LOSE; KeysProcessed[GLFW_KEY_F2] = true; }
         // TEMPORARY test keys until enemies drop coins: C = collect 10 coins, V = spend 10 coins
@@ -302,6 +336,10 @@ void update(float deltaTime)
             spawnTimer = SPAWN_INTERVAL;
         }
 
+        // 1b) jumping / ducking players: update their collision boxes
+        for (Player& player : players)
+            player.UpdateJumpDuck(deltaTime);
+
         // 2) find who is blocked: a player and an enemy that collide BOTH stop.
         //    (we check everything first, then move, so nobody gets a head start)
         for (Player& player : players) player.Blocked = false;
@@ -334,7 +372,7 @@ void update(float deltaTime)
             if (player.AttackTimer > 0.0f) continue;
             player.AttackTimer = PLAYER_ATTACK_COOLDOWN[player.Type];
             if (player.Type == RANGED)
-                shootArrow(player);
+                throwPotion(player);
             else {                                           // MELEE: hit an enemy we are touching
                 for (Enemy& enemy : enemies)
                     if (!enemy.Destroyed && CheckCollision(player, enemy)) {
@@ -363,15 +401,17 @@ void update(float deltaTime)
         //    protects the players behind it.
         for (Projectile& projectile : projectiles) {
             projectile.Position += projectile.Velocity * deltaTime;
+            projectile.Spin += (projectile.Kind == POTION ? -540.0f : 720.0f) * deltaTime;   // spinning while flying
             if (projectile.FromPlayer) {
-                Enemy* target = nullptr;                     // closest enemy in front of the arrow
+                Enemy* target = nullptr;                     // closest enemy in front of the potion
                 for (Enemy& enemy : enemies)
                     if (!enemy.Destroyed && CheckCollision(projectile, enemy))
                         if (target == nullptr || enemy.Position.x < target->Position.x)
                             target = &enemy;
                 if (target != nullptr) {
                     target->Health -= projectile.Damage;
-                    projectile.Destroyed = true;             // the arrow disappears on hit
+                    projectile.Destroyed = true;             // the potion breaks (disappears) on hit
+                    spawnSplash(projectile.Position + projectile.Size / 2.0f);
                 }
             }
             else {
@@ -390,6 +430,13 @@ void update(float deltaTime)
                 projectile.Destroyed = true;
         }
 
+        // 6b) splashes fade out (like the book's particles: Life counts down)
+        for (Particle& particle : particles) {
+            particle.Life -= deltaTime;
+            particle.Position += particle.Velocity * deltaTime;
+            particle.Color.a = particle.Life / SPLASH_LIFE;   // 1 -> 0 = fades away
+        }
+
         // 7) characters with no health left are destroyed
         for (Player& player : players)
             if (player.Health <= 0) player.Destroyed = true;
@@ -406,37 +453,116 @@ void update(float deltaTime)
         projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(),
             [](const Projectile& projectile) { return projectile.Destroyed; }
         ), projectiles.end());
+        particles.erase(std::remove_if(particles.begin(), particles.end(),
+            [](const Particle& particle) { return particle.Life <= 0.0f; }
+        ), particles.end());
 
         // 9) an enemy reached the home base -> we lose (update() does nothing in LOSE,
         //    so everything in the scene stops)
         for (Enemy& enemy : enemies)
             if (enemy.Position.x <= FIELD_LEFT)
                 state = LOSE;
-        // later: coins from enemies, jump / duck, waves ...
+        // later: coins from enemies, waves ...
     }
     // PAUSED / WIN / LOSE / MAIN_MENU: nothing moves, so the game stays frozen
 }
 
 // ---------------------------------------------------------------- render
-// draws the playfield (used by PLAYING and drawn frozen behind PAUSED / WIN / LOSE)
-void drawGame(float t) {
-    // sky gradient
-    drawGradientRect(0, 0, SCREEN_W, SCREEN_H, rgb(0xF6C27A), rgb(0x6FA8DC));
-    // lanes (textured sand); hover highlight only while actually playing
+// an animal that walks slowly left and right around centerX (the pictures look LEFT,
+// so we flip the picture when it walks to the right)
+void drawWanderingAnimal(unsigned int texture, float centerX, float range, float speed, float w, float h, float t) {
+    float x = centerX + range * sinf(t * speed);
+    bool walkingRight = cosf(t * speed) > 0.0f;          // cos = direction of the movement
+    float step = fabsf(sinf(t * speed * 8.0f)) * 2.0f;   // small steps
+    drawEllipse(x, FIELD_TOP + 2, w * 0.4f, 4, rgb(0x000000, 0.2f));   // shadow
+    drawSprite(texture, x - w / 2, FIELD_TOP - 2 + step, w, h, walkingRight);
+}
+
+// a tree / plant standing on the meadow; (x = centre of its foot)
+void drawPlant(unsigned int texture, float x, float w, float h) {
+    drawSprite(texture, x - w / 2, FIELD_TOP - 4, w, h);
+}
+
+// the meadow above the lanes: sky with the sun, trees, plants and animals (environment)
+void drawScenery(float t) {
+    // sky: the middle strip of the sun picture, stretched over the whole width
+    // (it goes up to the top of the screen, in the game the top bar covers that part)
+    drawSpritePart(skyTex, 0, FIELD_TOP, SCREEN_W, SCREEN_H - FIELD_TOP, glm::vec4(0.0f, 0.42f, 1.0f, 0.156f));
+
+    // trees
+    drawPlant(poplarRedTex,    215, 92, 106);
+    drawPlant(poplarYellowTex, 420, 90, 104);
+    drawPlant(azaleaTex,       905, 96, 98);
+    drawPlant(poplarOrangeTex, 1210, 92, 106);
+    drawPlant(poplarYellowTex, 1100, 70, 80);
+
+    // plants and flowers
+    drawPlant(bushTex,         300, 46, 46);
+    drawPlant(roseBushTex,     345, 30, 46);
+    drawPlant(poppyTex,        520, 26, 26);
+    drawPlant(redTulipTex,     780, 26, 28);
+    drawPlant(orangeTulipTex,  806, 26, 28);
+    drawPlant(daisyTex,        832, 26, 28);
+    drawPlant(wildflowersTex,  1000, 34, 30);
+    drawPlant(redMushroomTex,  480, 18, 18);
+    drawPlant(brownMushroomTex, 1150, 18, 18);
+    for (int i = 0; i < 8; i++)                                  // tufts of grass
+        drawPlant(grassTex, 250.0f + i * 135.0f, 22, 22);
+
+    // animals
+    drawPlant(pumpkinTex, 980, 32, 32);
+    drawWanderingAnimal(sheepTex,         620, 50, 0.25f, 50, 58, t);
+    drawWanderingAnimal(babySheepTex,     700, 40, 0.35f, 34, 34, t + 2.0f);
+    drawWanderingAnimal(babyMooshroomTex, 1050, 35, 0.3f, 36, 38, t + 4.0f);
+}
+
+// the world without the characters: meadow, lanes, home base (also behind the main menu)
+void drawWorld(float t) {
+    drawScenery(t);
+
+    // lanes: one row of grass blocks on top, two rows of dirt under it.
+    // drawTexturedRect repeats the 16x16 block picture (GL_REPEAT) along the lane.
+    float fieldW = SCREEN_W - FIELD_LEFT;
+    float blocksAcross = fieldW / BLOCK;
     int hover = (state == PLAYING) ? laneAt(mousePos) : -1;
     for (int i = 0; i < NUM_LANES; i++) {
-        float y = FIELD_BOTTOM + (NUM_LANES - 1 - i) * LANE_H;
-        glm::vec4 c = (i % 2) ? rgb(0xE3C48A) : rgb(0xD9B877);
-        drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, c);   // (ground texture asset added later)
-        if (laneSelected[i]) drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, rgb(0xFFD54A, 0.35f));
-        if (i == hover)      drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, LANE_H, glm::vec4(1, 1, 1, 0.25f));
-        drawRect(FIELD_LEFT, y, SCREEN_W - FIELD_LEFT, 3, rgb(0x8A6A3A));
+        float y = FIELD_BOTTOM + (NUM_LANES - 1 - i) * LANE_H;   // bottom of lane i
+        drawTexturedRect(dirtTex, FIELD_LEFT, y, fieldW, 2 * BLOCK, blocksAcross, 2, glm::vec4(1.0f));
+        drawTexturedRect(grassBlockTex, FIELD_LEFT, y + 2 * BLOCK, fieldW, BLOCK, blocksAcross, 1, glm::vec4(1.0f));
+        if (laneSelected[i]) drawRect(FIELD_LEFT, y, fieldW, LANE_H, rgb(0xFFD54A, 0.35f));
+        if (i == hover)      drawRect(FIELD_LEFT, y, fieldW, LANE_H, glm::vec4(1, 1, 1, 0.25f));
     }
-    // home base placeholder (textured stone)
-    drawRect(0, FIELD_BOTTOM, FIELD_LEFT, NUM_LANES * LANE_H, rgb(0x9C7A4C));   // (home base model added later)
+    // dirt under the last lane
+    drawTexturedRect(dirtTex, FIELD_LEFT, 0, fieldW, FIELD_BOTTOM, blocksAcross, FIELD_BOTTOM / BLOCK, rgb(0xBBBBBB));
 
-    // characters: draw the top lane first so lower lanes are drawn in front of it
+    // home base: a mossy cobblestone wall with battlements on top
+    float blocksUp = FIELD_TOP / BLOCK;
+    drawTexturedRect(cobblestoneTex, 0, 0, FIELD_LEFT, FIELD_TOP, FIELD_LEFT / BLOCK, blocksUp, glm::vec4(1.0f));
+    for (int i = 0; i < 2; i++)
+        drawTexturedRect(cobblestoneTex, i * 2 * BLOCK, FIELD_TOP, BLOCK, BLOCK, 1, 1, glm::vec4(1.0f));
+    drawTexturedRect(cobblestoneTex, FIELD_LEFT - BLOCK, FIELD_TOP, BLOCK, BLOCK, 1, 1, glm::vec4(1.0f));
+    drawRect(FIELD_LEFT - 4, 0, 4, FIELD_TOP, rgb(0x000000, 0.3f));   // shadow line next to the lanes
+}
+
+// crimson fence gates on the line between lane-1 and lane (instead of a plain line).
+// Only the middle part of the picture has the gate (the rest is empty), so we use
+// texRect to cut it out: x 75..225 and y 30..218 of the 300x300 picture.
+void drawLaneFence(int lane) {
+    float lineY = FIELD_BOTTOM + (NUM_LANES - lane) * LANE_H;   // top of this lane
+    float h = 30, w = h * 150.0f / 188.0f;                      // keep the gate's shape
+    glm::vec4 gatePart(75.0f / 300.0f, 82.0f / 300.0f, 150.0f / 300.0f, 188.0f / 300.0f);
+    for (float x = FIELD_LEFT; x < SCREEN_W; x += w)
+        drawSpritePart(fenceGateTex, x, lineY - 8, w, h, gatePart);
+}
+
+// draws the playfield (used by PLAYING and drawn frozen behind PAUSED / WIN / LOSE)
+void drawGame(float t) {
+    drawWorld(t);
+
+    // characters: draw the top lane first so lower lanes are drawn in front of it.
+    // the fence of a lane is drawn after the lane behind it, so it stands between them
     for (int lane = 0; lane < NUM_LANES; lane++) {
+        if (lane > 0) drawLaneFence(lane);
         for (Player& player : players)
             if (player.Lane == lane)
                 player.Draw();
@@ -444,12 +570,17 @@ void drawGame(float t) {
             if (enemy.Lane == lane)
                 enemy.Draw();
     }
-    // projectiles on top of the characters
+    // projectiles and potion splashes on top of the characters
     for (Projectile& projectile : projectiles)
         projectile.Draw();
+    for (Particle& particle : particles) {
+        float size = 22.0f + 26.0f * (1.0f - particle.Life / SPLASH_LIFE);   // grows while it fades
+        drawSprite(splashTex, particle.Position.x - size / 2, particle.Position.y - size / 2, size, size, false, particle.Color);
+    }
 
-    // UI bar at the top
-    drawRect(0, 640, SCREEN_W, 80, rgb(0xE8D9B0));
+    // UI bar at the top: darker stone, like the Minecraft hotbar
+    drawTexturedRect(cobblestoneTex, 0, 640, SCREEN_W, 80, SCREEN_W / 40.0f, 2, rgb(0x777777));
+    drawRect(0, 637, SCREEN_W, 3, rgb(0x1E1E1E));
 
     // player cards (hover only counts while playing, not behind a menu)
     for (int i = 0; i < 3; i++) {
@@ -458,20 +589,19 @@ void drawGame(float t) {
         drawCard(cards[i], unlocked, hovered);
     }
 
-    // coin counter
-    drawCoinIcon(355, 680, 20);
-    drawTextShadow(std::to_string(coins), 385, 667, 38, rgb(0x5A3A14));
+    // coin (emerald) counter
+    drawCoinIcon(352, 680, 40);
+    drawTextShadow(std::to_string(coins), 380, 667, 38, rgb(0xFFFFFF));
 
-    drawText("Click lane(s) to select them, then click a card", SCREEN_W - 20, 688, 18, rgb(0x5A3A20), ALIGN_RIGHT);
-    drawText("Esc = Pause   F1 / F2 = test Win / Lose   C / V = test +10 / -10 coins", SCREEN_W - 20, 662, 16, rgb(0x5A3A20), ALIGN_RIGHT);
+    drawTextShadow("Click lane(s) to select them, then click a card.  W / Up = jump, S / Down = duck", SCREEN_W - 20, 688, 18, rgb(0xFFFFFF), ALIGN_RIGHT);
+    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = test +10 / -10 coins", SCREEN_W - 20, 662, 16, rgb(0xDDDDDD), ALIGN_RIGHT);
 }
 
 void render() {
     switch (state) {
     case MAIN_MENU:
-        drawGradientRect(0, 0, SCREEN_W, SCREEN_H, rgb(0xE9B872), rgb(0x2E5C8A));
-        drawRect(0, 0, SCREEN_W, 160, rgb(0xD9B877));   // ground
-        drawTextShadow("TOWER DEFENSE", 640, 500, 72, rgb(0xFFF3D6), ALIGN_CENTER); // title (theme later)
+        drawWorld((float)glfwGetTime());                 // the meadow and lanes behind the menu
+        drawMenuPanel("TOWER DEFENSE", rgb(0xFFF3D6));   // oak sign with the game name
         drawButtons(mainMenuButtons, 2, mousePos);
         break;
 
@@ -543,6 +673,7 @@ int main()
     glEnable(GL_MULTISAMPLE);
 
     initRenderer((float)SCREEN_W, (float)SCREEN_H);
+    loadGameTextures();
 
     float deltaTime = 0.0f, lastFrame = 0.0f;
 

@@ -1,7 +1,8 @@
-// cards.h - the 3 player cards in the top bar + the coin icon.
+// cards.h - the 3 player cards in the top bar + the coin (Emerald) icon.
 // The card icon is the same player model from players.h, just drawn smaller.
 #pragma once
 #include "renderer.h"
+#include "textures.h"
 #include "players.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -23,12 +24,9 @@ bool isMouseOverCard(const Card& c, glm::vec2 mouse) {
            mouse.y >= c.y && mouse.y <= c.y + c.h;
 }
 
-// gold coin: outer circle, darker ring, inner circle, small shine
-void drawCoinIcon(float cx, float cy, float r) {
-    drawCircle(cx, cy, r, rgb(0xA87A1E));
-    drawCircle(cx, cy, r * 0.85f, rgb(0xF2C14E));
-    drawCircle(cx, cy, r * 0.55f, rgb(0xE0A82E));
-    drawCircle(cx - r * 0.35f, cy + r * 0.35f, r * 0.18f, rgb(0xFFF1B8));
+// our coins are Minecraft Emeralds. (cx, cy) = centre of the icon
+void drawCoinIcon(float cx, float cy, float size) {
+    drawSprite(emeraldTex, cx - size / 2, cy - size / 2, size, size);
 }
 
 // small padlock drawn on locked cards
@@ -44,19 +42,20 @@ void drawLockIcon(float cx, float cy) {
 void drawCard(const Card& c, bool unlocked, bool hovered) {
     if (!unlocked) setGrayscale(true);
 
-    drawRoundRect(c.x - 2, c.y - 2, c.w + 4, c.h + 4, 10, rgb(0x5A3A14));   // border
+    // Minecraft inventory slot: dark border, grey inside (lighter when the mouse is over it)
+    drawRect(c.x - 3, c.y - 3, c.w + 6, c.h + 6, rgb(0x1E1E1E));
+    drawRect(c.x, c.y, c.w, c.h, (unlocked && hovered) ? rgb(0xC6C6C6) : rgb(0x8B8B8B));
+    drawRect(c.x, c.y + c.h - 3, c.w, 3, rgb(0x373737));     // dark top edge
+    drawRect(c.x + c.w - 3, c.y, 3, c.h, rgb(0xD8D8D8));     // light right edge
 
-    // background: lighter when the mouse is over an unlocked card
-    glm::vec4 bg = (unlocked && hovered) ? rgb(0xF3DCA8) : rgb(0xE2C48A);
-    drawRoundRect(c.x, c.y, c.w, c.h, 8, bg);
-
-    // the player model, moved onto the card with a model matrix
-    glm::mat4 icon = glm::translate(glm::mat4(1.0f), glm::vec3(c.x + c.w / 2 - 6, c.y + 26, 0.0f));
+    // the player model, moved onto the card and made smaller with a model matrix
+    glm::mat4 icon = glm::translate(glm::mat4(1.0f), glm::vec3(c.x + c.w / 2 - 6, c.y + 20, 0.0f));
+    icon = glm::scale(icon, glm::vec3(0.48f, 0.48f, 1.0f));
     drawPlayerModel(icon, c.type);
 
     // cost at the bottom of the card
-    drawCoinIcon(c.x + 18, c.y + 12, 7);
-    drawText(std::to_string(PLAYER_COST[c.type]), c.x + 30, c.y + 6, 18, rgb(0x3A2410));
+    drawCoinIcon(c.x + 14, c.y + 11, 16);
+    drawTextShadow(std::to_string(PLAYER_COST[c.type]), c.x + 24, c.y + 4, 18, rgb(0xFFFFFF));
 
     setGrayscale(false);
 
