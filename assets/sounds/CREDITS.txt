@@ -1,0 +1,17 @@
+Sound credits (all from opengameart.org and kenney.nl)
+
+music.mp3            "Peaceful Village Loop" by elerya - CC-BY 3.0 - https://opengameart.org/content/peaceful-village-loop
+potion_break.wav     "Breaking Bottle" - CC-BY 3.0 - https://opengameart.org/content/breaking-bottle
+arrow_shoot.ogg      "Bow & Arrow Shot" by qubodup - CC-BY-SA 3.0 - https://opengameart.org/content/bow-arrow-shot
+enemy_death_1/2.ogg  "Monster snarls" - credit appreciated - https://opengameart.org/content/monster-snarls (two short snarls cut from monster-snarl-attack.ogg)
+wave_horn.ogg        "Their Coming (generic horn sound)" by StumpyStrust - CC0 - https://opengameart.org/content/their-coming-generic-horn-sound (first 3.5 s)
+sword_hit_1/2.ogg    "20 Sword Sound Effects" by StarNinjas - CC0 - https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+iron_block_land.ogg  "20 Sword Sound Effects" (clash 1) by StarNinjas - CC0 - same page
+wind_charge.wav      "Short wind sound" by remaxim - CC0 - https://opengameart.org/content/short-wind-sound (converted to mono 22 kHz, cut to 1.2 s)
+ravager_roar.wav     "CC0 Deep Monster Roar" - CC0 - https://opengameart.org/content/cc0-deep-monster-roar (converted to mono 22 kHz, first 2 s)
+hurt_1..6.mp3        "Hurt Sound Effects" by EZduzziteh - CC0 - https://opengameart.org/content/hurt-sound-effects
+gem_collect.wav      "Gem collect SFX" by Bobjt - CC0 - https://opengameart.org/content/gem-collect-sfx
+button_click.ogg, lane_select.ogg, player_place.ogg, cannot_buy.ogg
+                     Kenney "Interface Sounds" - CC0 - https://kenney.nl/assets/interface-sounds
+jump.ogg, duck.ogg   Kenney "RPG Audio" (cloth1, cloth2) - CC0 - https://kenney.nl/assets/rpg-audio
+win.ogg, lose.ogg    Kenney "Music Jingles" (8-Bit NES12, NES11) - CC0 - https://kenney.nl/assets/music-jingles

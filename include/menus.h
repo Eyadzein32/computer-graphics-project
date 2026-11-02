@@ -3,6 +3,7 @@
 #pragma once
 #include "renderer.h"
 #include "textures.h"
+#include "sound.h"
 #include <glm/glm.hpp>
 #include <string>
 
@@ -19,7 +20,9 @@ bool isMouseOver(const Button& b, glm::vec2 mouse) {
 
 // was the button clicked this frame?
 bool isClicked(const Button& b, glm::vec2 mouse, bool leftClicked) {
-    return leftClicked && isMouseOver(b, mouse);
+    bool clicked = leftClicked && isMouseOver(b, mouse);
+    if (clicked) playSound("button_click.ogg");   // every menu button clicks
+    return clicked;
 }
 
 // Minecraft-style button: grey stone face, light top edge, dark bottom edge,

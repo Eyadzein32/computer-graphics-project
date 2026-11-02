@@ -24,7 +24,7 @@ const glm::vec2 ENEMY_SIZE[3] = { glm::vec2(40.0f, 80.0f), glm::vec2(70.0f, 56.0
 const float ENEMY_SPRITE_W[3] = { 52.0f, 86.0f, 100.0f };
 const float ENEMY_SPRITE_H[3] = { 92.0f, 67.0f, 112.0f };
 // seconds between two attacks, and damage per attack (Hard deals 2, the others 1)
-const float ENEMY_ATTACK_COOLDOWN[3] = { 2.5f, 2.5f, 1.2f };
+const float ENEMY_ATTACK_COOLDOWN[3] = { 3.5f, 3.5f, 1.2f };
 const int ENEMY_DAMAGE[3] = { 1, 1, 2 };
 
 // attackPhase: 0 = just attacked ... 1 = ready to attack again (used to animate the weapon)

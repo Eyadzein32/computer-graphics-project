@@ -16,7 +16,7 @@ enum PlayerType { MELEE, RANGED, DEFENSE };
 
 // health from the project description: Melee 5 lives, Ranged 5 lives, Defense 7 hits
 const int PLAYER_MAX_HP[3] = { 5, 5, 7 };
-const float PLAYER_SPEED = 40.0f;                 // pixels per second (Defense does not move)
+const float PLAYER_SPEED = 55.0f;                 // pixels per second (Defense does not move)
 const glm::vec2 PLAYER_SIZE(36.0f, 72.0f);        // size of the collision box
 // seconds between two attacks: Melee hits, Ranged shoots, Defense never attacks
 const float PLAYER_ATTACK_COOLDOWN[3] = { 1.0f, 1.5f, 0.0f };
@@ -121,12 +121,12 @@ void drawPlayerModel(const glm::mat4& model, PlayerType type, float attackPhase)
         drawSprite(sword, swordTex, -5, -5, 38, 38);                        // handle at the hand
     }
     else if (type == RANGED) {
-        drawSprite(model, clericTex, -w / 2, 0, w, h, true);                // flipped to look right
+        drawSprite(model, clericTex, -w / 2, 0, w, h);                      // the picture already looks right
         if (attackPhase > 0.25f)                                            // a new potion appears in the hand
             drawSprite(model, potionTex, 8, 30, 20, 20);                    // a moment after throwing
     }
     else { // DEFENSE
-        drawSprite(model, ironGolemTex, -w / 2, 0, w, h, true);             // flipped to look right
+        drawSprite(model, ironGolemTex, -w / 2, 0, w, h);                   // the picture already looks right
     }
 }
 

@@ -53,3 +53,8 @@ desktop.ini
 # ---- Blender backups ----
 *.blend1
 *.blend2
+
+# ---- irrKlang (sound library) is part of the project: keep its .lib and .dll files ----
+!libs/irrKlang/bin/
+!libs/irrKlang/**/*.dll
+!libs/irrKlang/**/*.lib

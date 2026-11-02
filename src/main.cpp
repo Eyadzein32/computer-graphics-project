@@ -23,6 +23,9 @@
 #include "enemies.h"
 #include "game_object.h"
 #include "projectile.h"
+#include "collectible.h"
+#include "cutscene.h"
+#include "sound.h"
 
 const int SCREEN_W = 1280;
 const int SCREEN_H = 720;
@@ -75,18 +78,24 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 // ---------------------------------------------------------------- game states
 // The game is always in exactly ONE of these states. update() and render()
 // check the state and only run the code for that screen.
-enum GameState { MAIN_MENU, CUTSCENE, PLAYING, PAUSED, WIN, LOSE };
+enum GameState { MAIN_MENU, SOUND_SETTINGS, CUTSCENE, PLAYING, PAUSED, WIN, LOSE };
 GameState state = MAIN_MENU;
 
 float gameTime = 0.0f;       // only increases while PLAYING (so pause freezes animations)
-float cutsceneTimer = 0.0f;  // seconds since the cutscene started
-const float CUTSCENE_LENGTH = 3.0f;   // placeholder length, the real cutscene comes later
+float cutsceneTimer = 0.0f;  // seconds since the cutscene started (CUTSCENE_LENGTH is in cutscene.h)
 
 // menu buttons: x, y (bottom-left), width, height, label
 // (all of them fit on the oak sign board: x 393..887, y 190..532, see menus.h)
 Button mainMenuButtons[] = {
-    { 510, 330, 260, 56, "Start" },
-    { 510, 250, 260, 56, "Exit" }
+    { 510, 360, 260, 56, "Start" },
+    { 510, 280, 260, 56, "Sound" },
+    { 510, 200, 260, 56, "Exit" }
+};
+Button soundButtons[] = {     // Sound Settings menu (opened from the Main Menu)
+    { 510, 390, 260, 50, "Volume +" },
+    { 510, 330, 260, 50, "Volume -" },
+    { 510, 270, 260, 50, "Mute" },
+    { 510, 210, 260, 50, "Back" }
 };
 Button pauseButtons[] = {
     { 510, 370, 260, 56, "Continue" },
@@ -154,12 +163,36 @@ void placePlayer(PlayerType type, int lane) {
 // ---------------------------------------------------------------- enemies
 std::vector<Enemy> enemies;
 const float ENEMY_START_X = SCREEN_W - 10;   // enemies appear at the right edge
-float spawnTimer = 1.0f;   // counts down to the next enemy
-const float SPAWN_INTERVAL = 6.0f;   // TEMPORARY: one enemy every 6 s until the waves are made (Step 6)
+float spawnTimer = 1.0f;               // counts down to the next enemy
+const float SPAWN_INTERVAL = 4.0f;     // seconds between two enemies of the same wave
 
-// creates an enemy of a random type in a random lane at the right edge
+// ---------------------------------------------------------------- waves
+// like the levels in learnopengl's 2D game: a list of waves + the index of the
+// wave we are playing. When a wave is completed we go to the next one, after the last one we win.
+struct Wave {
+    int enemyCount;          // how many enemies this wave has
+    EnemyType hardestType;   // EASY = only easy, MEDIUM = easy + medium, HARD = all types
+};
+const int NUM_WAVES = 3;
+Wave waves[NUM_WAVES] = {   // from the project description
+    { 3,  EASY },
+    { 5,  MEDIUM },
+    { 10, HARD }
+};
+int currentWave = 0;        // 0, 1, 2
+int enemiesSpawned = 0;     // how many enemies of this wave appeared so far
+float waveBreakTimer = 0.0f;           // > 0 = break before the next wave (counts down)
+const float WAVE_BREAK = 5.0f;         // seconds of break between two waves
+
+// a wave is completed when all its enemies appeared and none of them is left
+bool isWaveCompleted() {
+    return enemiesSpawned >= waves[currentWave].enemyCount && enemies.empty();
+}
+
+// creates an enemy of the current wave: random allowed type, random lane, at the right edge
 void spawnEnemy() {
-    EnemyType type = (EnemyType)(rand() % 3);   // 0, 1 or 2 -> EASY, MEDIUM or HARD
+    int typesAllowed = waves[currentWave].hardestType + 1;   // 1, 2 or 3 types
+    EnemyType type = (EnemyType)(rand() % typesAllowed);     // wave 1: EASY only, wave 3: any
     int lane = rand() % NUM_LANES;              // random lane 0..3
     glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE[type].x, laneGroundY(lane));
     enemies.push_back(Enemy(type, lane, pos));
@@ -200,6 +233,15 @@ void spawnSplash(glm::vec2 position) {
     particles.push_back(splash);
 }
 
+// ---------------------------------------------------------------- collectibles (Emeralds)
+std::vector<Collectible> collectibles;
+
+// a defeated enemy drops an Emerald at its feet, in its lane
+void dropCollectible(const Enemy& e) {
+    glm::vec2 pos(e.Position.x + e.Size.x / 2 - COLLECTIBLE_SIZE.x / 2, laneGroundY(e.Lane));
+    collectibles.push_back(Collectible(e.Lane, pos, COLLECTIBLE_VALUE[e.Type]));
+}
+
 // collisions: CheckCollision() (AABB - AABB) is in game_object.h, exactly like the book.
 // Each lane is taller than a character's box, so boxes in different lanes never touch.
 
@@ -214,7 +256,16 @@ void resetGame() {
     enemies.clear();
     projectiles.clear();
     particles.clear();
+    collectibles.clear();
     spawnTimer = 1.0f;   // the first enemy comes after 1 second
+    currentWave = 0;
+    enemiesSpawned = 0;
+    waveBreakTimer = 0.0f;
+}
+
+// a player got hit: one of the 6 hurt sounds, chosen at random
+void playHurtSound() {
+    playSound("hurt_" + std::to_string(rand() % 6 + 1) + ".mp3");
 }
 
 // ---------------------------------------------------------------- processInput
@@ -229,8 +280,21 @@ void processInput(GLFWwindow* window)
             cutsceneTimer = 0.0f;
             state = CUTSCENE;
         }
-        if (isClicked(mainMenuButtons[1], mousePos, mouseClicked))     // Exit
+        if (isClicked(mainMenuButtons[1], mousePos, mouseClicked))     // Sound settings
+            state = SOUND_SETTINGS;
+        if (isClicked(mainMenuButtons[2], mousePos, mouseClicked))     // Exit
             glfwSetWindowShouldClose(window, true);
+        break;
+
+    case SOUND_SETTINGS:
+        if (isClicked(soundButtons[0], mousePos, mouseClicked)) volumeUp();
+        if (isClicked(soundButtons[1], mousePos, mouseClicked)) volumeDown();
+        if (isClicked(soundButtons[2], mousePos, mouseClicked)) toggleMute();
+        if (isClicked(soundButtons[3], mousePos, mouseClicked) ||
+            (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE])) {   // Back (or Esc)
+            state = MAIN_MENU;
+            if (Keys[GLFW_KEY_ESCAPE]) KeysProcessed[GLFW_KEY_ESCAPE] = true;
+        }
         break;
 
     case CUTSCENE:
@@ -249,38 +313,57 @@ void processInput(GLFWwindow* window)
         if (mouseClicked) {
             // 1) select the lane(s): a click toggles the lane between selected / not selected
             int lane = laneAt(mousePos);
-            if (lane >= 0) laneSelected[lane] = !laneSelected[lane];
+            if (lane >= 0) {
+                laneSelected[lane] = !laneSelected[lane];
+                playSound("lane_select.ogg");
+            }
 
             // 2) then click an unlocked card: a player is placed at the left end of every
             //    selected lane (as long as we can still afford it). Locked cards ignore the mouse.
             for (int i = 0; i < 3; i++) {
-                if (!isMouseOverCard(cards[i], mousePos) || !isCardUnlocked(cards[i].type))
+                if (!isMouseOverCard(cards[i], mousePos))
                     continue;
+                if (!isCardUnlocked(cards[i].type)) {
+                    playSound("cannot_buy.ogg");             // locked card: not enough Emeralds
+                    continue;
+                }
+                bool placed = false;
                 for (int l = 0; l < NUM_LANES; l++)
-                    if (laneSelected[l] && isCardUnlocked(cards[i].type))
+                    if (laneSelected[l] && isCardUnlocked(cards[i].type)) {
                         placePlayer(cards[i].type, l);
+                        placed = true;
+                    }
+                if (placed) playSound("player_place.ogg");
             }
         }
         // TEMPORARY test keys until the waves exist: F1 = win, F2 = lose
         // W / Up = every player in the selected lanes jumps, S / Down = they duck
         if ((Keys[GLFW_KEY_W] && !KeysProcessed[GLFW_KEY_W]) || (Keys[GLFW_KEY_UP] && !KeysProcessed[GLFW_KEY_UP])) {
+            bool jumped = false;
             for (Player& player : players)
-                if (laneSelected[player.Lane] && player.CanJumpOrDuck())
+                if (laneSelected[player.Lane] && player.CanJumpOrDuck()) {
                     player.JumpTimer = JUMP_TIME;
+                    jumped = true;
+                }
+            if (jumped) playSound("jump.ogg");
             if (Keys[GLFW_KEY_W])  KeysProcessed[GLFW_KEY_W] = true;    // only mark the key that is really pressed
             if (Keys[GLFW_KEY_UP]) KeysProcessed[GLFW_KEY_UP] = true;
         }
         if ((Keys[GLFW_KEY_S] && !KeysProcessed[GLFW_KEY_S]) || (Keys[GLFW_KEY_DOWN] && !KeysProcessed[GLFW_KEY_DOWN])) {
+            bool ducked = false;
             for (Player& player : players)
-                if (laneSelected[player.Lane] && player.CanJumpOrDuck())
+                if (laneSelected[player.Lane] && player.CanJumpOrDuck()) {
                     player.DuckTimer = DUCK_TIME;
+                    ducked = true;
+                }
+            if (ducked) playSound("duck.ogg");
             if (Keys[GLFW_KEY_S])    KeysProcessed[GLFW_KEY_S] = true;
             if (Keys[GLFW_KEY_DOWN]) KeysProcessed[GLFW_KEY_DOWN] = true;
         }
 
         if (Keys[GLFW_KEY_F1] && !KeysProcessed[GLFW_KEY_F1]) { state = WIN;  KeysProcessed[GLFW_KEY_F1] = true; }
         if (Keys[GLFW_KEY_F2] && !KeysProcessed[GLFW_KEY_F2]) { state = LOSE; KeysProcessed[GLFW_KEY_F2] = true; }
-        // TEMPORARY test keys until enemies drop coins: C = collect 10 coins, V = spend 10 coins
+        // TEST / CHEAT keys: C = get 10 coins, V = lose 10 coins
         if (Keys[GLFW_KEY_C] && !KeysProcessed[GLFW_KEY_C]) {
             coins += 10; hasCollectedCoins = true;
             KeysProcessed[GLFW_KEY_C] = true;
@@ -323,17 +406,29 @@ void processInput(GLFWwindow* window)
 void update(float deltaTime)
 {
     if (state == CUTSCENE) {
+        float before = cutsceneTimer;
         cutsceneTimer += deltaTime;
+        // a clang every time an Iron Block (or the pumpkin) lands in this frame
+        if (piecesLanded(cutsceneTimer) > piecesLanded(before))
+            playSound("iron_block_land.ogg");
         if (cutsceneTimer >= CUTSCENE_LENGTH)   // cutscene finished -> start playing
             state = PLAYING;
     }
     else if (state == PLAYING) {
         gameTime += deltaTime;
-        // 1) spawn a new enemy every SPAWN_INTERVAL seconds (temporary, waves come later)
-        spawnTimer -= deltaTime;
-        if (spawnTimer <= 0.0f) {
-            spawnEnemy();
-            spawnTimer = SPAWN_INTERVAL;
+        // 1) waves: during the break between two waves nothing new comes,
+        //    otherwise a new enemy of this wave appears every SPAWN_INTERVAL seconds
+        if (waveBreakTimer > 0.0f)
+            waveBreakTimer -= deltaTime;
+        else if (enemiesSpawned < waves[currentWave].enemyCount) {
+            spawnTimer -= deltaTime;
+            if (spawnTimer <= 0.0f) {
+                if (enemiesSpawned == 0)
+                    playSound("wave_horn.ogg");              // a new wave begins
+                spawnEnemy();
+                enemiesSpawned++;
+                spawnTimer = SPAWN_INTERVAL;
+            }
         }
 
         // 1b) jumping / ducking players: update their collision boxes
@@ -377,6 +472,7 @@ void update(float deltaTime)
                 for (Enemy& enemy : enemies)
                     if (!enemy.Destroyed && CheckCollision(player, enemy)) {
                         enemy.Health -= PLAYER_DAMAGE;
+                        playSound(rand() % 2 ? "sword_hit_1.ogg" : "sword_hit_2.ogg");
                         break;                               // one enemy per hit
                     }
             }
@@ -389,11 +485,15 @@ void update(float deltaTime)
                 for (Player& player : players)
                     if (!player.Destroyed && CheckCollision(player, enemy)) {
                         player.Health -= ENEMY_DAMAGE[HARD];
+                        playSound("ravager_roar.wav");
+                        playHurtSound();
                         break;
                     }
             }
-            else
+            else {
                 shootEnemyShot(enemy);                       // EASY = high shot, MEDIUM = low shot
+                playSound(enemy.Type == EASY ? "arrow_shoot.ogg" : "wind_charge.wav");
+            }
         }
 
         // 6) move the projectiles and check what they hit (CheckCollision, like the book).
@@ -412,6 +512,7 @@ void update(float deltaTime)
                     target->Health -= projectile.Damage;
                     projectile.Destroyed = true;             // the potion breaks (disappears) on hit
                     spawnSplash(projectile.Position + projectile.Size / 2.0f);
+                    playSound("potion_break.wav");
                 }
             }
             else {
@@ -423,6 +524,7 @@ void update(float deltaTime)
                 if (target != nullptr) {
                     target->Health -= projectile.Damage;
                     projectile.Destroyed = true;
+                    playHurtSound();
                 }
             }
             // flew off the screen or reached the home base
@@ -441,7 +543,22 @@ void update(float deltaTime)
         for (Player& player : players)
             if (player.Health <= 0) player.Destroyed = true;
         for (Enemy& enemy : enemies)
-            if (enemy.Health <= 0) enemy.Destroyed = true;   // later: drop a coin here
+            if (enemy.Health <= 0 && !enemy.Destroyed) {
+                enemy.Destroyed = true;
+                dropCollectible(enemy);                      // the enemy drops an Emerald
+                playSound(rand() % 2 ? "enemy_death_1.ogg" : "enemy_death_2.ogg");
+            }
+
+        // 7b) a player touching an Emerald in its lane collects it (like the book's
+        //     paddle catching a PowerUp): we get its coins and it disappears
+        for (Collectible& collectible : collectibles)
+            for (Player& player : players)
+                if (!collectible.Destroyed && player.Lane == collectible.Lane && CheckCollision(player, collectible)) {
+                    coins += collectible.Value;
+                    playSound("gem_collect.wav");
+                    hasCollectedCoins = true;                // now Ranged / Defense can unlock
+                    collectible.Destroyed = true;
+                }
 
         // 8) remove everything that was destroyed (same as the book's Powerups chapter)
         players.erase(std::remove_if(players.begin(), players.end(),
@@ -453,6 +570,9 @@ void update(float deltaTime)
         projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(),
             [](const Projectile& projectile) { return projectile.Destroyed; }
         ), projectiles.end());
+        collectibles.erase(std::remove_if(collectibles.begin(), collectibles.end(),
+            [](const Collectible& collectible) { return collectible.Destroyed; }
+        ), collectibles.end());
         particles.erase(std::remove_if(particles.begin(), particles.end(),
             [](const Particle& particle) { return particle.Life <= 0.0f; }
         ), particles.end());
@@ -462,7 +582,19 @@ void update(float deltaTime)
         for (Enemy& enemy : enemies)
             if (enemy.Position.x <= FIELD_LEFT)
                 state = LOSE;
-        // later: coins from enemies, waves ...
+
+        // 10) wave completed? -> next wave after a break, or WIN after the last one
+        //     (like the book: if the level is completed -> next level / GAME_WIN)
+        if (state == PLAYING && isWaveCompleted()) {
+            if (currentWave == NUM_WAVES - 1)
+                state = WIN;
+            else {
+                currentWave++;
+                enemiesSpawned = 0;
+                waveBreakTimer = WAVE_BREAK;
+                spawnTimer = 1.0f;   // first enemy of the new wave 1 s after the break
+            }
+        }
     }
     // PAUSED / WIN / LOSE / MAIN_MENU: nothing moves, so the game stays frozen
 }
@@ -535,12 +667,13 @@ void drawWorld(float t) {
     // dirt under the last lane
     drawTexturedRect(dirtTex, FIELD_LEFT, 0, fieldW, FIELD_BOTTOM, blocksAcross, FIELD_BOTTOM / BLOCK, rgb(0xBBBBBB));
 
-    // home base: a mossy cobblestone wall with battlements on top
-    float blocksUp = FIELD_TOP / BLOCK;
-    drawTexturedRect(cobblestoneTex, 0, 0, FIELD_LEFT, FIELD_TOP, FIELD_LEFT / BLOCK, blocksUp, glm::vec4(1.0f));
-    for (int i = 0; i < 2; i++)
-        drawTexturedRect(cobblestoneTex, i * 2 * BLOCK, FIELD_TOP, BLOCK, BLOCK, 1, 1, glm::vec4(1.0f));
-    drawTexturedRect(cobblestoneTex, FIELD_LEFT - BLOCK, FIELD_TOP, BLOCK, BLOCK, 1, 1, glm::vec4(1.0f));
+    // home base: the village house (base 2.png) next to the lanes. The picture is tall
+    // and thin (653 x 1138), so at the base's width (150) one house is 261 high:
+    // two houses on top of each other fill the base from the bottom to the top lane.
+    float houseH = FIELD_LEFT * 1138.0f / 653.0f;   // keeps the picture's shape
+    drawTexturedRect(cobblestoneTex, 0, 0, FIELD_LEFT, FIELD_TOP, FIELD_LEFT / BLOCK, FIELD_TOP / BLOCK, glm::vec4(1.0f));
+    drawSprite(houseTex, 0, 0, FIELD_LEFT, houseH);
+    drawSprite(houseTex, 0, houseH, FIELD_LEFT, houseH);
     drawRect(FIELD_LEFT - 4, 0, 4, FIELD_TOP, rgb(0x000000, 0.3f));   // shadow line next to the lanes
 }
 
@@ -563,6 +696,9 @@ void drawGame(float t) {
     // the fence of a lane is drawn after the lane behind it, so it stands between them
     for (int lane = 0; lane < NUM_LANES; lane++) {
         if (lane > 0) drawLaneFence(lane);
+        for (Collectible& collectible : collectibles)
+            if (collectible.Lane == lane)
+                collectible.Draw(t);
         for (Player& player : players)
             if (player.Lane == lane)
                 player.Draw();
@@ -593,8 +729,13 @@ void drawGame(float t) {
     drawCoinIcon(352, 680, 40);
     drawTextShadow(std::to_string(coins), 380, 667, 38, rgb(0xFFFFFF));
 
-    drawTextShadow("Click lane(s) to select them, then click a card.  W / Up = jump, S / Down = duck", SCREEN_W - 20, 688, 18, rgb(0xFFFFFF), ALIGN_RIGHT);
-    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = test +10 / -10 coins", SCREEN_W - 20, 662, 16, rgb(0xDDDDDD), ALIGN_RIGHT);
+    // wave counter, and a big title during the break before the next wave
+    drawTextShadow("Wave " + std::to_string(currentWave + 1) + " / " + std::to_string(NUM_WAVES), 470, 667, 32, rgb(0xFFE070));
+    if (waveBreakTimer > 0.0f)
+        drawTextShadow("Wave " + std::to_string(currentWave + 1), 640, 560, 56, rgb(0xFFE070), ALIGN_CENTER);
+
+    drawTextShadow("Click lane(s), then a card   W / Up = jump   S / Down = duck", SCREEN_W - 20, 688, 18, rgb(0xFFFFFF), ALIGN_RIGHT);
+    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = cheat coins", SCREEN_W - 20, 662, 16, rgb(0xDDDDDD), ALIGN_RIGHT);
 }
 
 void render() {
@@ -602,15 +743,20 @@ void render() {
     case MAIN_MENU:
         drawWorld((float)glfwGetTime());                 // the meadow and lanes behind the menu
         drawMenuPanel("TOWER DEFENSE", rgb(0xFFF3D6));   // oak sign with the game name
-        drawButtons(mainMenuButtons, 2, mousePos);
+        drawButtons(mainMenuButtons, 3, mousePos);
         break;
 
+    case SOUND_SETTINGS: {
+        drawWorld((float)glfwGetTime());
+        std::string title = soundMuted ? "Sound: Muted" : "Volume " + std::to_string((int)(soundVolume * 100 + 0.5f)) + "%";
+        drawMenuPanel(title, rgb(0xFFF3D6));
+        soundButtons[2].label = soundMuted ? "Unmute" : "Mute";
+        drawButtons(soundButtons, 4, mousePos);
+        break;
+    }
+
     case CUTSCENE:
-        // placeholder until the real animated cutscene is made
-        drawRect(0, 0, SCREEN_W, SCREEN_H, rgb(0x101018));
-        drawText("CUTSCENE (placeholder)", 640, 380, 44, rgb(0xFFFFFF), ALIGN_CENTER);
-        drawText("Press SPACE to skip", 640, 320, 24, rgb(0xAAAAAA), ALIGN_CENTER);
-        drawRect(440, 260, 400 * (cutsceneTimer / CUTSCENE_LENGTH), 8, rgb(0xE8B23A));   // progress bar
+        drawCutscene(cutsceneTimer);   // the animated story (cutscene.h)
         break;
 
     case PLAYING:
@@ -674,6 +820,9 @@ int main()
 
     initRenderer((float)SCREEN_W, (float)SCREEN_H);
     loadGameTextures();
+    initSound();
+    playSound("music.mp3", true);   // background music, loops forever (like the book)
+    GameState lastState = state;
 
     float deltaTime = 0.0f, lastFrame = 0.0f;
 
@@ -685,6 +834,13 @@ int main()
 
         processInput(window);
         update(deltaTime);
+
+        // win / lose jingle once, in the frame the game switches to that screen
+        if (state != lastState) {
+            if (state == WIN)  playSound("win.ogg");
+            if (state == LOSE) playSound("lose.ogg");
+            lastState = state;
+        }
 
         // the click of this frame is used, clear it for the next frame
         mouseClicked = false;
@@ -699,6 +855,7 @@ int main()
         glfwPollEvents();
     }
 
+    closeSound();
     glfwTerminate();
     return 0;
 }

@@ -20,6 +20,8 @@ unsigned int steveTex, clericTex, ironGolemTex, skeletonTex, spiderTex, ravagerT
 unsigned int swordTex, potionTex, arrowTex, windChargeTex, splashTex;
 // user interface
 unsigned int emeraldTex, heartTex, witheredHeartTex;
+// cutscene only
+unsigned int ironBlockTex, carvedPumpkinTex, surpriseTex, steveFrontTex, skeletonFrontTex, pillagerTex, houseTex;
 
 // "environment/Oak_Sign.png" -> full path inside the assets folder
 unsigned int loadGameTexture(const std::string& file, bool pixelArt = false) {
@@ -73,4 +75,12 @@ void loadGameTextures() {
 
     emeraldTex = loadGameTexture("ui/Emerald.png");
     heartTex   = loadGameTexture("ui/heart.png");
+
+    ironBlockTex     = loadGameTexture("cutscene only/Block_of_Iron.png");
+    carvedPumpkinTex = loadGameTexture("cutscene only/Carved_Pumpkin.png");
+    surpriseTex      = loadGameTexture("cutscene only/exclamation and question mark.png");
+    steveFrontTex    = loadGameTexture("cutscene only/steve_cutscene.png");
+    skeletonFrontTex = loadGameTexture("cutscene only/skeletone_cutscene.png");
+    pillagerTex      = loadGameTexture("cutscene only/Pillager_cutscene.png");
+    houseTex         = loadGameTexture("environment/base 2.png");
 }
