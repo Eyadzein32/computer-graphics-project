@@ -1,6 +1,4 @@
-// shader.h - Shader class based on learnopengl.com "Shaders" chapter.
-// Difference from the book: the shader code is passed as strings instead of
-// file paths, because only .h/.cpp files are submitted.
+// shader.h - shader class
 #pragma once
 #include <glad/glad.h>
 #include <glm/glm.hpp>
@@ -29,14 +27,14 @@ public:
         glAttachShader(ID, fragment);
         glLinkProgram(ID);
         checkCompileErrors(ID, "PROGRAM");
-        // the shaders are linked into the program now, so we can delete them
+        // delete the shaders after linking
         glDeleteShader(vertex);
         glDeleteShader(fragment);
     }
 
     void use() const { glUseProgram(ID); }
 
-    // utility uniform functions
+    // set uniforms
     void setBool(const std::string& name, bool value) const { glUniform1i(glGetUniformLocation(ID, name.c_str()), (int)value); }
     void setInt(const std::string& name, int value) const { glUniform1i(glGetUniformLocation(ID, name.c_str()), value); }
     void setFloat(const std::string& name, float value) const { glUniform1f(glGetUniformLocation(ID, name.c_str()), value); }

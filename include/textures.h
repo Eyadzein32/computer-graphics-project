@@ -1,12 +1,10 @@
-// textures.h - every picture of the game, loaded ONCE at the start with loadTexture()
-// (same idea as the book's ResourceManager::LoadTexture in the 2D Game chapters,
-//  but with simple global variables). The image files are in assets/textures/.
+// textures.h - all game textures
 #pragma once
 #include "renderer.h"
 #include <string>
 
 #ifndef ASSET_DIR
-#define ASSET_DIR "assets/"   // CMakeLists.txt gives the real path
+#define ASSET_DIR "assets/"   // real path comes from cmake
 #endif
 
 // environment
@@ -23,14 +21,14 @@ unsigned int emeraldTex, heartTex, witheredHeartTex;
 // cutscene only
 unsigned int ironBlockTex, carvedPumpkinTex, surpriseTex, steveFrontTex, skeletonFrontTex, pillagerTex, houseTex;
 
-// "environment/Oak_Sign.png" -> full path inside the assets folder
+// loads a texture from the assets folder
 unsigned int loadGameTexture(const std::string& file, bool pixelArt = false) {
     return loadTexture((std::string(ASSET_DIR) + "textures/" + file).c_str(), pixelArt);
 }
 
 // call once after initRenderer()
 void loadGameTextures() {
-    // 16x16 Minecraft pictures -> pixelArt = true so they stay sharp
+    // small pixel art textures, keep them sharp
     grassBlockTex  = loadGameTexture("environment/BlockSprite_grass-block.png", true);
     dirtTex        = loadGameTexture("environment/dirt.jpg", true);
     cobblestoneTex = loadGameTexture("environment/BlockSprite_mossy-cobblestone.png", true);

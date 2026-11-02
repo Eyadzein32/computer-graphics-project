@@ -1,9 +1,4 @@
-// sound.h - music and sound effects with irrKlang, the same way as learnopengl.com
-// (In Practice -> 2D Game -> Audio):
-//     ISoundEngine* SoundEngine = createIrrKlangDevice();
-//     SoundEngine->play2D("audio/breakout.mp3", true);   // true = loop (music)
-//     SoundEngine->play2D("audio/bleep.mp3", false);     // a sound effect, plays once
-// The sound files are in assets/sounds/ (see assets/sounds/CREDITS.txt).
+// sound.h - music and sound effects
 #pragma once
 #include <irrKlang.h>
 #include <iostream>
@@ -11,22 +6,25 @@
 using namespace irrklang;
 
 #ifndef ASSET_DIR
-#define ASSET_DIR "assets/"   // CMakeLists.txt gives the real path
+#define ASSET_DIR "assets/"   // real path comes from cmake
 #endif
 
 ISoundEngine* SoundEngine = nullptr;
+// we keep these to change volume or stop them later
+ISound* music = nullptr;   // background music
+ISound* voice = nullptr;   // current cutscene voice
 
-// Sound Settings menu: volume 0.0 ... 1.0 and mute
+// sound settings
 float soundVolume = 0.7f;
 bool  soundMuted  = false;
 const float VOLUME_STEP = 0.1f;
 
-// tells irrKlang the volume for ALL sounds (0 when muted)
+// sets the volume for all sounds
 void applyVolume() {
     if (SoundEngine) SoundEngine->setSoundVolume(soundMuted ? 0.0f : soundVolume);
 }
 
-// call once at the start, like the book's Game::Init()
+// starts the sound engine
 void initSound() {
     SoundEngine = createIrrKlangDevice();
     if (!SoundEngine)
@@ -34,13 +32,40 @@ void initSound() {
     applyVolume();
 }
 
-// plays assets/sounds/<file>; loop = true for the background music
+// plays a sound once or on loop
 void playSound(const std::string& file, bool loop = false) {
-    if (!SoundEngine) return;   // no sound device: just skip the sound
+    if (!SoundEngine) return;   // no sound device
     SoundEngine->play2D((std::string(ASSET_DIR) + "sounds/" + file).c_str(), loop);
 }
 
-// buttons of the Sound Settings menu
+// background music on loop
+void playMusic(const std::string& file) {
+    if (!SoundEngine) return;
+    music = SoundEngine->play2D((std::string(ASSET_DIR) + "sounds/" + file).c_str(), true, false, true);
+}
+
+// lower music while voices play
+void setMusicVolume(float volume) {
+    if (music) music->setVolume(volume);
+}
+
+// stops the current voice line
+void stopVoice() {
+    if (voice) {
+        voice->stop();
+        voice->drop();
+        voice = nullptr;
+    }
+}
+
+// plays one cutscene voice line
+void playVoice(const std::string& file) {
+    if (!SoundEngine) return;
+    stopVoice();
+    voice = SoundEngine->play2D((std::string(ASSET_DIR) + "sounds/" + file).c_str(), false, false, true);
+}
+
+// sound menu buttons
 void volumeUp() {
     soundVolume += VOLUME_STEP;
     if (soundVolume > 1.0f) soundVolume = 1.0f;
@@ -56,7 +81,9 @@ void toggleMute() {
     applyVolume();
 }
 
-// call once at the end (irrKlang objects are deleted with drop())
+// cleans up the sound engine
 void closeSound() {
+    stopVoice();
+    if (music) music->drop();
     if (SoundEngine) SoundEngine->drop();
 }
