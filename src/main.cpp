@@ -1,4 +1,3 @@
-// main game file: window, game loop, input and states
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
@@ -27,12 +26,11 @@
 const int SCREEN_W = 1280;
 const int SCREEN_H = 720;
 
-// ---- input ----
+//input 
 glm::vec2 mousePos(0.0f, 0.0f);            // mouse in 1280x720 coords
-bool mouseClicked = false;                 // true only on the click frame
-// held keys and keys we already handled
-bool Keys[1024];
-bool KeysProcessed[1024];
+bool mouseClicked = false;                 
+bool Keys[1024];                           // keys we're pressing 
+bool KeysProcessed[1024];                  //and already pressed 
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
@@ -56,7 +54,6 @@ void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
 
 void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    // esc is pause, it does not close the window
     if (key >= 0 && key < 1024)
     {
         if (action == GLFW_PRESS)
@@ -69,12 +66,14 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     }
 }
 
-// ---- game states ----
+
+
+//states
 enum GameState { MAIN_MENU, SOUND_SETTINGS, CUTSCENE, PLAYING, PAUSED, WIN, LOSE };
 GameState state = MAIN_MENU;
 
-float gameTime = 0.0f;       // only goes up while playing
-float cutsceneTimer = 0.0f;  // seconds since the cutscene started
+float gameTime = 0.0f;       // to keep track of the game itself and animations (freezes when paused)
+float cutsceneTimer = 0.0f;  // just for the cutscene
 
 // menu buttons: x, y, width, height, label
 Button mainMenuButtons[] = {
@@ -82,7 +81,7 @@ Button mainMenuButtons[] = {
     { 510, 280, 260, 56, "Sound" },
     { 510, 200, 260, 56, "Exit" }
 };
-Button soundButtons[] = {     // sound settings menu
+Button soundButtons[] = {     
     { 510, 390, 260, 50, "Volume +" },
     { 510, 330, 260, 50, "Volume -" },
     { 510, 270, 260, 50, "Mute" },
@@ -93,66 +92,72 @@ Button pauseButtons[] = {
     { 510, 290, 260, 56, "Restart" },
     { 510, 210, 260, 56, "Main Menu" }
 };
-Button endButtons[] = {       // win and lose menu
+Button endButtons[] = {       
     { 510, 350, 260, 56, "Restart" },
     { 510, 270, 260, 56, "Main Menu" }
 };
 
-// ---- lanes ----
-// lanes at the bottom, then the meadow, then the top bar
+//lanes: numbered from top to bottom
 const int NUM_LANES = 4;
 const float LANE_H = 125, FIELD_BOTTOM = 20, FIELD_LEFT = 150;
 const float FIELD_TOP = FIELD_BOTTOM + NUM_LANES * LANE_H;   // 520
 const float BLOCK = LANE_H / 3;   // one lane = 3 rows of blocks
 bool laneSelected[NUM_LANES] = {};
 
-// ground y inside a lane
 float laneGroundY(int lane) {
-    return FIELD_BOTTOM + (NUM_LANES - 1 - lane) * LANE_H + 18;
+    return FIELD_BOTTOM + (NUM_LANES - 1 - lane) * LANE_H + 18; //where the player/enemies move in each lane (so in the top lane the player moves at y that is on top of the part the 3 lanes below it and the part below the lanes)
 }
 
 int laneAt(glm::vec2 p) {
     if (p.x < FIELD_LEFT || p.x > SCREEN_W || p.y < FIELD_BOTTOM || p.y > FIELD_BOTTOM + NUM_LANES * LANE_H) return -1;
-    return NUM_LANES - 1 - (int)((p.y - FIELD_BOTTOM) / LANE_H);   // lane 0 = top
+    return NUM_LANES - 1 - (int)((p.y - FIELD_BOTTOM) / LANE_H);   // just means lane 0 = top
 }
 
-// ---- coins and cards ----
-int coins = START_COINS;
-bool hasCollectedCoins = false;   // true after the first coin from an enemy
 
-// the 3 cards in the top bar
-Card cards[3] = {
+//coins and cards
+int coins = START_COINS;
+bool hasCollectedCoins = false;   
+
+Card cards[3] = { // the 3 cards in the top bar
     { 20,  646, 84, 68, MELEE,   "Melee" },
     { 118, 646, 84, 68, RANGED,  "Ranged" },
     { 216, 646, 84, 68, DEFENSE, "Defense" }
 };
 
-// ranged and defense also need a collected coin first
-bool isCardUnlocked(PlayerType type) {
+bool isCardUnlocked(PlayerType type) { // ranged and defense also need a collected coin first
     if (coins < PLAYER_COST[type]) return false;
     if (type == MELEE) return true;
     return hasCollectedCoins;
 }
 
-// ---- players ----
-std::vector<Player> players;
-const float PLAYER_START_X = FIELD_LEFT + 30;   // players start at the left end
-const float PLAYER_END_X = SCREEN_W - 30;       // and stop at the right end
 
-// buy a player and put it at the left end of the lane
-void placePlayer(PlayerType type, int lane) {
-    coins -= PLAYER_COST[type];
-    glm::vec2 pos(PLAYER_START_X - PLAYER_SIZE.x / 2.0f, laneGroundY(lane));   // bottom-left corner
-    players.push_back(Player(type, lane, pos));
-}
 
-// ---- enemies ----
+
+// enemies
 std::vector<Enemy> enemies;
 const float ENEMY_START_X = SCREEN_W - 10;   // enemies appear at the right edge
 float spawnTimer = 1.0f;               // time to the next enemy
 const float SPAWN_INTERVAL = 4.0f;     // seconds between enemies
 
-// ---- waves ----
+// players
+std::vector<Player> players;
+const float PLAYER_START_X = FIELD_LEFT + 30;   // players start at the left end
+const float PLAYER_END_X = SCREEN_W - 30;       // and stop at the right end
+
+void placePlayer(PlayerType type, int lane) { // buy a player and put it at the left end of the lane
+    coins -= PLAYER_COST[type];
+    glm::vec2 pos(PLAYER_START_X - PLAYER_SIZE.x / 2.0f, laneGroundY(lane));   // bottom-left corner
+    players.push_back(Player(type, lane, pos));
+}
+
+bool isPlayerActive(const Player& player) {     // makes sure player doesn't attack an enemy while the player is moving out the screen at the end of the lane
+    return !player.Destroyed && player.Position.x + player.Size.x <= ENEMY_START_X - ENEMY_SIZE[HARD].x;
+}
+
+
+
+
+// waves
 struct Wave {
     int enemyCount;          // enemies in this wave
     EnemyType hardestType;   // hardest enemy type in this wave
@@ -163,38 +168,37 @@ Wave waves[NUM_WAVES] = {
     { 5,  MEDIUM },
     { 10, HARD }
 };
-int currentWave = 0;        // 0, 1, 2
-int enemiesSpawned = 0;     // enemies spawned so far
+int currentWave = 0;        
+int enemiesSpawned = 0;     
 float waveBreakTimer = 0.0f;           // break time left before the next wave
-const float WAVE_BREAK = 5.0f;         // seconds
+const float WAVE_BREAK = 5.0f;         
 
-// wave is done when all enemies spawned and died
-bool isWaveCompleted() {
+bool isWaveCompleted() {    // wave is done when all enemies spawned and died
     return enemiesSpawned >= waves[currentWave].enemyCount && enemies.empty();
 }
 
-// spawn a random enemy in a random lane
-void spawnEnemy() {
-    int typesAllowed = waves[currentWave].hardestType + 1;   // 1, 2 or 3 types
+void spawnEnemy() {     // spawn a random enemy in a random lane
+    int typesAllowed = waves[currentWave].hardestType + 1;   // which types are allowed this wave
     EnemyType type = (EnemyType)(rand() % typesAllowed);
     int lane = rand() % NUM_LANES;
     glm::vec2 pos(ENEMY_START_X - ENEMY_SIZE[type].x, laneGroundY(lane));
     enemies.push_back(Enemy(type, lane, pos));
 }
 
-// ---- projectiles ----
-std::vector<Projectile> projectiles;
-std::vector<Particle> particles;   // potion splashes
 
-// ranged player throws a potion to the right
-void throwPotion(const Player& p) {
+
+
+//projectiles
+std::vector<Projectile> projectiles;
+std::vector<Particle> particles;   
+
+void throwPotion(const Player& p) { // ranged player throws a potion to the right
     glm::vec2 size(18.0f, 18.0f);
     glm::vec2 pos(p.Position.x + p.Size.x, p.Position.y + 30.0f);
     projectiles.push_back(Projectile(POTION, pos, size, glm::vec2(POTION_SPEED, 0.0f), PLAYER_DAMAGE, true));
 }
 
-// skeleton shoots high, spider shoots low
-void shootEnemyShot(const Enemy& e) {
+void shootEnemyShot(const Enemy& e) {   // skeleton shoots high, spider shoots low
     if (e.Type == EASY) {
         glm::vec2 size(26.0f, 8.0f);
         glm::vec2 pos(e.Position.x - size.x, e.Position.y + 50.0f);
@@ -207,8 +211,7 @@ void shootEnemyShot(const Enemy& e) {
     }
 }
 
-// splash where a potion broke
-void spawnSplash(glm::vec2 position) {
+void spawnSplash(glm::vec2 position) {  // splash where a potion broke
     Particle splash;
     splash.Position = position;
     splash.Velocity = glm::vec2(0.0f, 20.0f);   // drifts up a little
@@ -216,11 +219,10 @@ void spawnSplash(glm::vec2 position) {
     particles.push_back(splash);
 }
 
-// ---- emeralds ----
+// emeralds aka coins
 std::vector<Collectible> collectibles;
 
-// dead enemy drops an emerald in its lane
-void dropCollectible(const Enemy& e) {
+void dropCollectible(const Enemy& e) {  // dead enemy drops an emerald 
     glm::vec2 pos(e.Position.x + e.Size.x / 2 - COLLECTIBLE_SIZE.x / 2, laneGroundY(e.Lane));
     collectibles.push_back(Collectible(e.Lane, pos, COLLECTIBLE_VALUE[e.Type]));
 }
@@ -249,9 +251,8 @@ void playHurtSound() {
     playSound("hurt_" + std::to_string(rand() % 6 + 1) + ".mp3");
 }
 
-// ---- processInput ----
-// is the mouse over one of the buttons of this menu
-bool mouseOverButton(const Button* buttons, int count) {
+//processInput: what pressing keys and mouse does
+bool mouseOverButton(const Button* buttons, int count) {    // checks if the mouse is over one of the buttons of this menu
     for (int i = 0; i < count; i++)
         if (isMouseOver(buttons[i], mousePos)) return true;
     return false;
@@ -289,7 +290,7 @@ void processInput(GLFWwindow* window)
         if (isClicked(soundButtons[1], mousePos, mouseClicked)) volumeDown();
         if (isClicked(soundButtons[2], mousePos, mouseClicked)) toggleMute();
         if (isClicked(soundButtons[3], mousePos, mouseClicked) ||
-            (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE])) {   // Back or Esc
+            (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE])) {   // Esc opens menu
             state = MAIN_MENU;
             if (Keys[GLFW_KEY_ESCAPE]) KeysProcessed[GLFW_KEY_ESCAPE] = true;
         }
@@ -305,7 +306,7 @@ void processInput(GLFWwindow* window)
         break;
 
     case PLAYING:
-        if (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE]) { // pause
+        if (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE]) { // Esc for pause
             state = PAUSED;
             KeysProcessed[GLFW_KEY_ESCAPE] = true;
             break;
@@ -399,16 +400,15 @@ void processInput(GLFWwindow* window)
     }
 }
 
-// ---- update ----
+// what happens in each state
 void update(float deltaTime)
 {
     if (state == CUTSCENE) {
         float before = cutsceneTimer;
         cutsceneTimer += deltaTime;
-        // clang when a block lands
-        if (piecesLanded(cutsceneTimer) > piecesLanded(before))
+
+        if (piecesLanded(cutsceneTimer) > piecesLanded(before))     // clang when a block lands
             playSound("iron_block_land.ogg");
-        // start the next voice line on time
         if (before < VOICE_2_START && cutsceneTimer >= VOICE_2_START) playVoice("cutscene_voice_2.wav");
         if (before < VOICE_3_START && cutsceneTimer >= VOICE_3_START) playVoice("cutscene_voice_3.wav");
         if (cutsceneTimer >= CUTSCENE_LENGTH) {  // cutscene done
@@ -418,7 +418,7 @@ void update(float deltaTime)
     }
     else if (state == PLAYING) {
         gameTime += deltaTime;
-        // 1) waves: spawn enemies unless we are on a break
+        // spawn enemies unless we are on a break
         if (waveBreakTimer > 0.0f)
             waveBreakTimer -= deltaTime;
         else if (enemiesSpawned < waves[currentWave].enemyCount) {
@@ -432,36 +432,36 @@ void update(float deltaTime)
             }
         }
 
-        // 1b) update jump and duck boxes
         for (Player& player : players)
             player.UpdateJumpDuck(deltaTime);
 
-        // 2) a player and an enemy that touch both stop
+        // a player and an enemy that touch both stop
         for (Player& player : players) player.Blocked = false;
         for (Enemy& enemy : enemies)    enemy.Blocked = false;
         for (Player& player : players)
             for (Enemy& enemy : enemies)
-                if (CheckCollision(player, enemy)) {
+                if (isPlayerActive(player) && CheckCollision(player, enemy)) { //player is touching enemy and is not at the very end of the lane
                     player.Blocked = true;
                     enemy.Blocked = true;
                 }
 
-        // 3) players move right, defense stays
+        // players move right, defense stays
         for (Player& player : players) {
             if (player.Blocked) continue;
-            player.Position += player.Velocity * deltaTime;   // defense has 0 velocity
-            if (player.Position.x + player.Size.x > PLAYER_END_X)
-                player.Position.x = PLAYER_END_X - player.Size.x;   // reached the right end
+            player.Position += player.Velocity * deltaTime;   // moving (except defense obviously)
+            if (player.Position.x > SCREEN_W)
+                player.Destroyed = true;                      // fully off the screen
         }
 
-        // 4) move the enemies to the left
+        // move the enemies to the left
         for (Enemy& enemy : enemies)
             if (!enemy.Blocked)
                 enemy.Position += enemy.Velocity * deltaTime;
 
-        // 5) attack when the timer hits 0
+        // attack when the timer hits 0
         for (Player& player : players) {
             if (player.Type == DEFENSE) continue;            // defense never attacks
+            if (!isPlayerActive(player)) continue;           // moving-off-screen players don't attack
             player.AttackTimer -= deltaTime;
             if (player.AttackTimer > 0.0f) continue;
             player.AttackTimer = PLAYER_ATTACK_COOLDOWN[player.Type];
@@ -469,7 +469,7 @@ void update(float deltaTime)
                 throwPotion(player);
             else {                                           // melee hits an enemy it touches
                 for (Enemy& enemy : enemies)
-                    if (!enemy.Destroyed && CheckCollision(player, enemy)) {
+                    if (!enemy.Destroyed && isPlayerActive(player) && CheckCollision(player, enemy)) {
                         enemy.Health -= PLAYER_DAMAGE;
                         playSound(rand() % 2 ? "sword_hit_1.ogg" : "sword_hit_2.ogg");
                         break;                               // one enemy per hit
@@ -482,7 +482,7 @@ void update(float deltaTime)
             enemy.AttackTimer = ENEMY_ATTACK_COOLDOWN[enemy.Type];
             if (enemy.Type == HARD) {                        // ravager hits a player it touches
                 for (Player& player : players)
-                    if (!player.Destroyed && CheckCollision(player, enemy)) {
+                    if (isPlayerActive(player) && CheckCollision(player, enemy)) {
                         player.Health -= ENEMY_DAMAGE[HARD];
                         playSound("ravager_roar.wav");
                         playHurtSound();
@@ -495,7 +495,7 @@ void update(float deltaTime)
             }
         }
 
-        // 6) move shots, they hit the first one in the way
+        // move shots, they hit the first one in the way
         for (Projectile& projectile : projectiles) {
             projectile.Position += projectile.Velocity * deltaTime;
             projectile.Spin += (projectile.Kind == POTION ? -540.0f : 720.0f) * deltaTime;   // spin while flying
@@ -515,7 +515,7 @@ void update(float deltaTime)
             else {
                 Player* target = nullptr;                    // closest player
                 for (Player& player : players)
-                    if (!player.Destroyed && CheckCollision(projectile, player))
+                    if (isPlayerActive(player) && CheckCollision(projectile, player))
                         if (target == nullptr || player.Position.x > target->Position.x)
                             target = &player;
                 if (target != nullptr) {
@@ -529,14 +529,14 @@ void update(float deltaTime)
                 projectile.Destroyed = true;
         }
 
-        // 6b) splashes fade out
+        // splashes fade out
         for (Particle& particle : particles) {
             particle.Life -= deltaTime;
             particle.Position += particle.Velocity * deltaTime;
             particle.Color.a = particle.Life / SPLASH_LIFE;
         }
 
-        // 7) no health left = destroyed
+        // no health left = destroyed
         for (Player& player : players)
             if (player.Health <= 0) player.Destroyed = true;
         for (Enemy& enemy : enemies)
@@ -546,7 +546,7 @@ void update(float deltaTime)
                 playSound(rand() % 2 ? "enemy_death_1.ogg" : "enemy_death_2.ogg");
             }
 
-        // 7b) players pick up emeralds in their lane
+        // players pick up emeralds
         for (Collectible& collectible : collectibles)
             for (Player& player : players)
                 if (!collectible.Destroyed && player.Lane == collectible.Lane && CheckCollision(player, collectible)) {
@@ -556,7 +556,7 @@ void update(float deltaTime)
                     collectible.Destroyed = true;
                 }
 
-        // 8) remove destroyed stuff
+        // remove destroyed stuff
         players.erase(std::remove_if(players.begin(), players.end(),
             [](const Player& player) { return player.Destroyed; }
         ), players.end());
@@ -573,12 +573,12 @@ void update(float deltaTime)
             [](const Particle& particle) { return particle.Life <= 0.0f; }
         ), particles.end());
 
-        // 9) enemy reached the base, we lose
+        // enemy reached the base, we lose
         for (Enemy& enemy : enemies)
             if (enemy.Position.x <= FIELD_LEFT)
                 state = LOSE;
 
-        // 10) next wave after a break, or win after the last one
+        // next wave after a break, or win after the last one
         if (state == PLAYING && isWaveCompleted()) {
             if (currentWave == NUM_WAVES - 1)
                 state = WIN;
@@ -590,10 +590,9 @@ void update(float deltaTime)
             }
         }
     }
-    // other states: nothing moves
 }
 
-// ---- render ----
+// render
 // animal walking left and right, flipped when going right
 void drawWanderingAnimal(unsigned int texture, float centerX, float range, float speed, float w, float h, float t) {
     float x = centerX + range * sinf(t * speed);
