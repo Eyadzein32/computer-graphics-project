@@ -363,18 +363,9 @@ void processInput(GLFWwindow* window)
             if (Keys[GLFW_KEY_DOWN]) KeysProcessed[GLFW_KEY_DOWN] = true;
         }
 
-        if (Keys[GLFW_KEY_F1] && !KeysProcessed[GLFW_KEY_F1]) { state = WIN;  KeysProcessed[GLFW_KEY_F1] = true; }
-        if (Keys[GLFW_KEY_F2] && !KeysProcessed[GLFW_KEY_F2]) { state = LOSE; KeysProcessed[GLFW_KEY_F2] = true; }
-        // cheat keys: C = +10 coins, V = -10 coins
-        if (Keys[GLFW_KEY_C] && !KeysProcessed[GLFW_KEY_C]) {
-            coins += 10; hasCollectedCoins = true;
-            KeysProcessed[GLFW_KEY_C] = true;
-        }
-        if (Keys[GLFW_KEY_V] && !KeysProcessed[GLFW_KEY_V]) {
-            if (coins >= 10) coins -= 10;
-            KeysProcessed[GLFW_KEY_V] = true;
-        }
-        break;
+       
+    
+        
 
     case PAUSED:
         if (Keys[GLFW_KEY_ESCAPE] && !KeysProcessed[GLFW_KEY_ESCAPE]) { // Esc = Continue
@@ -741,7 +732,7 @@ void drawGame(float t) {
         drawTextShadow("Wave " + std::to_string(currentWave + 1), 640, 560, 56, glm::vec4(1.0f, 0.878f, 0.439f, 1.0f), ALIGN_CENTER);
 
     drawTextShadow("Click lane(s), then a card   W / Up = jump   S / Down = duck", SCREEN_W - 20, 688, 18, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), ALIGN_RIGHT);
-    drawTextShadow("Esc = Pause   F1 / F2 = test Win / Lose   C / V = cheat coins", SCREEN_W - 20, 662, 16, glm::vec4(0.867f, 0.867f, 0.867f, 1.0f), ALIGN_RIGHT);
+    drawTextShadow("Esc = Pause", SCREEN_W - 20, 662, 16, glm::vec4(0.867f, 0.867f, 0.867f, 1.0f), ALIGN_RIGHT);
 }
 
 void render() {
