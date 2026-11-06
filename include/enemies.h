@@ -13,14 +13,14 @@ enum EnemyType { EASY, MEDIUM, HARD };
 // easy 5, medium 5, hard 7
 const int ENEMY_MAX_HP[3] = { 5, 5, 7 };
 // hard one runs
-const float ENEMY_SPEED[3] = { 30.0f, 30.0f, 60.0f };
+const float ENEMY_SPEED[3] = { 30.0f, 30.0f, 50.0f };
 // collision boxes
 const glm::vec2 ENEMY_SIZE[3] = { glm::vec2(40.0f, 80.0f), glm::vec2(70.0f, 56.0f), glm::vec2(84.0f, 90.0f) };
 // sprite sizes for skeleton, spider, ravager
 const float ENEMY_SPRITE_W[3] = { 52.0f, 86.0f, 100.0f };
 const float ENEMY_SPRITE_H[3] = { 92.0f, 67.0f, 112.0f };
 // seconds between attacks and damage
-const float ENEMY_ATTACK_COOLDOWN[3] = { 3.5f, 3.5f, 1.2f };
+const float ENEMY_ATTACK_COOLDOWN[3] = { 3.5f, 3.5f, 2.0f };
 const int ENEMY_DAMAGE[3] = { 1, 1, 2 };
 
 // attackPhase 0 = just hit, 1 = ready again

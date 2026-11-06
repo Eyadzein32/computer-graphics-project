@@ -9,7 +9,7 @@
 
 const glm::vec2 COLLECTIBLE_SIZE(24.0f, 24.0f);
 // coins for easy, medium, hard
-const int COLLECTIBLE_VALUE[3] = { 5, 5, 10 };
+const int COLLECTIBLE_VALUE[3] = { 10, 10, 20 };
 
 class Collectible : public GameObject
 {

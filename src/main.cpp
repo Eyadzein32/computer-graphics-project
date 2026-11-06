@@ -113,7 +113,10 @@ int laneAt(glm::vec2 p) {
     return NUM_LANES - 1 - (int)((p.y - FIELD_BOTTOM) / LANE_H);   // just means lane 0 = top
 }
 
-
+// which lane a given y position belongs to (0 = top)
+int laneOfY(float y) {
+    return NUM_LANES - 1 - (int)((y - FIELD_BOTTOM) / LANE_H);
+}
 //coins and cards
 int coins = START_COINS;
 bool hasCollectedCoins = false;   
@@ -400,6 +403,20 @@ void processInput(GLFWwindow* window)
     }
 }
 
+const float SHOT_GAP_SAME = 1.5f;   // arrow-arrow or ball-ball
+const float SHOT_GAP_MIXED = 2.5f;   // arrow-ball or ball-arrow
+bool shotWouldClash(const Enemy& e, float speed) {
+    float tNew = (e.Position.x - FIELD_LEFT) / speed;     // time until the new shot reaches the base
+    ProjectileKind newKind = (e.Type == EASY) ? ARROW : WIND_CHARGE;
+    for (const Projectile& p : projectiles) {
+        if (p.FromPlayer || laneOfY(p.Position.y) != e.Lane) continue;
+        float tOld = (p.Position.x - FIELD_LEFT) / fabsf(p.Velocity.x);
+        float gap = (p.Kind == newKind) ? SHOT_GAP_SAME : SHOT_GAP_MIXED;
+        if (fabsf(tNew - tOld) < gap) return true;
+    }
+    return false;
+}
+
 // what happens in each state
 void update(float deltaTime)
 {
@@ -440,7 +457,7 @@ void update(float deltaTime)
         for (Enemy& enemy : enemies)    enemy.Blocked = false;
         for (Player& player : players)
             for (Enemy& enemy : enemies)
-                if (isPlayerActive(player) && CheckCollision(player, enemy)) { //player is touching enemy and is not at the very end of the lane
+                if (isPlayerActive(player) && player.Lane == enemy.Lane && CheckCollision(player, enemy)) { //player is touching enemy and is not at the very end of the lane
                     player.Blocked = true;
                     enemy.Blocked = true;
                 }
@@ -469,7 +486,7 @@ void update(float deltaTime)
                 throwPotion(player);
             else {                                           // melee hits an enemy it touches
                 for (Enemy& enemy : enemies)
-                    if (!enemy.Destroyed && isPlayerActive(player) && CheckCollision(player, enemy)) {
+                    if (!enemy.Destroyed && isPlayerActive(player) && player.Lane == enemy.Lane && CheckCollision(player, enemy)) {
                         enemy.Health -= PLAYER_DAMAGE;
                         playSound(rand() % 2 ? "sword_hit_1.ogg" : "sword_hit_2.ogg");
                         break;                               // one enemy per hit
@@ -479,10 +496,14 @@ void update(float deltaTime)
         for (Enemy& enemy : enemies) {
             enemy.AttackTimer -= deltaTime;
             if (enemy.AttackTimer > 0.0f) continue;
+            if (enemy.Type != HARD) {
+                float speed = (enemy.Type == EASY) ? ARROW_SPEED : WIND_CHARGE_SPEED;
+                if (shotWouldClash(enemy, speed)) continue;
+            }
             enemy.AttackTimer = ENEMY_ATTACK_COOLDOWN[enemy.Type];
             if (enemy.Type == HARD) {                        // ravager hits a player it touches
                 for (Player& player : players)
-                    if (isPlayerActive(player) && CheckCollision(player, enemy)) {
+                    if (isPlayerActive(player) && player.Lane == enemy.Lane && CheckCollision(player, enemy)) {
                         player.Health -= ENEMY_DAMAGE[HARD];
                         playSound("ravager_roar.wav");
                         playHurtSound();
@@ -502,7 +523,7 @@ void update(float deltaTime)
             if (projectile.FromPlayer) {
                 Enemy* target = nullptr;                     // closest enemy
                 for (Enemy& enemy : enemies)
-                    if (!enemy.Destroyed && CheckCollision(projectile, enemy))
+                    if (!enemy.Destroyed && enemy.Lane == laneOfY(projectile.Position.y) && CheckCollision(projectile, enemy))
                         if (target == nullptr || enemy.Position.x < target->Position.x)
                             target = &enemy;
                 if (target != nullptr) {
@@ -515,7 +536,7 @@ void update(float deltaTime)
             else {
                 Player* target = nullptr;                    // closest player
                 for (Player& player : players)
-                    if (isPlayerActive(player) && CheckCollision(projectile, player))
+                    if (isPlayerActive(player) && player.Lane == laneOfY(projectile.Position.y) && CheckCollision(projectile, player))
                         if (target == nullptr || player.Position.x > target->Position.x)
                             target = &player;
                 if (target != nullptr) {
