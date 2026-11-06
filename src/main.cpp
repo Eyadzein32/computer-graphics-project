@@ -343,7 +343,7 @@ void processInput(GLFWwindow* window)
         if ((Keys[GLFW_KEY_W] && !KeysProcessed[GLFW_KEY_W]) || (Keys[GLFW_KEY_UP] && !KeysProcessed[GLFW_KEY_UP])) {
             bool jumped = false;
             for (Player& player : players)
-                if (laneSelected[player.Lane] && player.CanJumpOrDuck()) {
+                if (player.CanJumpOrDuck()) {
                     player.JumpTimer = JUMP_TIME;
                     jumped = true;
                 }
@@ -354,7 +354,7 @@ void processInput(GLFWwindow* window)
         if ((Keys[GLFW_KEY_S] && !KeysProcessed[GLFW_KEY_S]) || (Keys[GLFW_KEY_DOWN] && !KeysProcessed[GLFW_KEY_DOWN])) {
             bool ducked = false;
             for (Player& player : players)
-                if (laneSelected[player.Lane] && player.CanJumpOrDuck()) {
+                if (player.CanJumpOrDuck()) {
                     player.DuckTimer = DUCK_TIME;
                     ducked = true;
                 }
