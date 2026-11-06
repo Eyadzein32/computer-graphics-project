@@ -137,7 +137,7 @@ bool isCardUnlocked(PlayerType type) { // ranged and defense also need a collect
 std::vector<Enemy> enemies;
 const float ENEMY_START_X = SCREEN_W - 10;   // enemies appear at the right edge
 float spawnTimer = 1.0f;               // time to the next enemy
-const float SPAWN_INTERVAL = 4.0f;     // seconds between enemies
+const float SPAWN_INTERVAL = 6.0f;     // seconds between enemies
 
 // players
 std::vector<Player> players;
