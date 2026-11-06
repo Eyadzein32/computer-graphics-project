@@ -142,7 +142,7 @@ const float SPAWN_INTERVAL = 6.0f;     // seconds between enemies
 // players
 std::vector<Player> players;
 const float PLAYER_START_X = FIELD_LEFT + 30;   // players start at the left end
-const float PLAYER_END_X = SCREEN_W - 30;       // and stop at the right end
+const float PLAYER_END_X = SCREEN_W + 30;
 
 void placePlayer(PlayerType type, int lane) { // buy a player and put it at the left end of the lane
     coins -= PLAYER_COST[type];
