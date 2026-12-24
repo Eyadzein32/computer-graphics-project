@@ -1,0 +1,73 @@
+# Builds the Windows and Mac downloads and puts them in a GitHub release.
+# To publish a new version: Actions > Release > Run workflow, and type the version.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (for example v1.0.0)
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix ninja-build nsis zip
+      - run: bash packaging/make_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Tower-Defense-Windows*
+          compression-level: 0
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: which ninja || brew install ninja
+      - run: bash packaging/make_mac.sh
+      - name: Check that the game starts and stays open
+        run: |
+          "build/mac/Tower Defense.app/Contents/MacOS/Tower Defense" > game.log 2>&1 &
+          GAME=$!
+          sleep 60
+          screencapture -x screen.png || true
+          cat game.log
+          if ! kill -0 $GAME; then echo "The game closed by itself"; exit 1; fi
+          if grep -q "ERROR::" game.log; then echo "Shader or model error"; exit 1; fi
+          kill $GAME
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check
+          path: screen.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/Tower-Defense-Mac.dmg
+          compression-level: 0
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{windows,mac}"
+          merge-multiple: true
+          path: dist
+      - run: |
+          gh release create "$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tower Defense $VERSION" --notes "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: |
+            **Windows:** download `Tower-Defense-Windows-Setup.exe` and run it (or the `.zip`: extract it and open `TowerDefense.exe`). If Windows shows "Windows protected your PC", click More info, then Run anyway.
+
+            **Mac:** download `Tower-Defense-Mac.dmg`, drag the game to Applications and open it. The first time, go to System Settings > Privacy & Security and click Open Anyway.
