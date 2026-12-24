@@ -1,6 +1,9 @@
 // sound.h - music and sound effects
 #ifndef SOUND_H
 #define SOUND_H
+#ifdef USE_MINIAUDIO
+#include "sound_miniaudio.h"   // the downloadable Windows / Mac builds
+#else
 #include <irrKlang.h>
 #include <iostream>
 #include <string>
@@ -89,4 +92,5 @@ void closeSound() {
     if (SoundEngine) SoundEngine->drop();
 }
 
+#endif   // USE_MINIAUDIO
 #endif

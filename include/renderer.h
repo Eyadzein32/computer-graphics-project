@@ -15,8 +15,13 @@
 #include <cmath>
 
 // ---- shaders ----
-const char* vertexShaderSource = R"(
-#version 430 core
+// macOS has OpenGL 4.1 at most
+#ifdef __APPLE__
+#define GLSL_VERSION "#version 410 core\n"
+#else
+#define GLSL_VERSION "#version 430 core\n"
+#endif
+const char* vertexShaderSource = GLSL_VERSION R"(
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec2 aTexCoord;
 
@@ -34,8 +39,7 @@ void main()
 }
 )";
 
-const char* fragmentShaderSource = R"(
-#version 430 core
+const char* fragmentShaderSource = GLSL_VERSION R"(
 out vec4 FragColor;
 
 in vec2 TexCoord;

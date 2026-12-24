@@ -58,3 +58,6 @@ desktop.ini
 !libs/irrKlang/bin/
 !libs/irrKlang/**/*.dll
 !libs/irrKlang/**/*.lib
+
+# the packaged downloads
+dist/

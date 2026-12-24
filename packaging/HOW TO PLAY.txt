@@ -1,0 +1,15 @@
+TOWER DEFENSE
+
+Click a lane, then a card at the top to place a defender.
+W / Up = jump, S / Down = duck, Esc = pause, Space = skip the story.
+
+WINDOWS
+Double-click TowerDefense.exe. Keep it in the same folder as the other files.
+If Windows says "Windows protected your PC", click More info, then Run anyway.
+(It shows this for any small game that is not signed with a paid certificate.)
+Needs Windows 10 or 11 (64-bit) and a graphics card with OpenGL 4.3.
+
+MAC
+Drag the game to Applications and open it. The first time, macOS blocks it:
+open System Settings > Privacy & Security, scroll down and click Open Anyway.
+Needs macOS 11 or newer, Intel or Apple silicon.
