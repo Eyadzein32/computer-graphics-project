@@ -73,6 +73,6 @@ The Windows and Mac downloads are built by the [release workflow](.github/workfl
 
 ## Credits
 
-A team project for Computer Graphics (DMET 502) at the German University in Cairo, Winter 2026. See the [contributors](https://github.com/Eyadzein32/computer-graphics-project/graphs/contributors).
+A team project by Eyad, Sarah and Jana for Computer Graphics (DMET 502) at the German University in Cairo, Winter 2026.
 
 Sound sources and licences are listed in [`assets/sounds/CREDITS.txt`](assets/sounds/CREDITS.txt). Minecraft and its characters belong to Mojang Studios; the theme is used here only for a non-commercial student project.
