@@ -1,109 +1,78 @@
-# Computer Graphics Project
+# Tower Defense
 
-Team repo for our Computer Graphics course project (OpenGL / C++).
+A 2D lane-defense game written in C++ and modern OpenGL, with no game engine. Place defenders, dodge what the mobs throw at you, and hold the village through three waves.
 
-## Folder layout
+![Defending four lanes in wave 2](docs/gameplay.jpg)
 
-| Folder      | What goes in it                                   |
-|-------------|---------------------------------------------------|
-| `src/`      | `.cpp` source files                               |
-| `include/`  | `.h` / `.hpp` headers                             |
-| `assets/`   | Textures, models, fonts, sounds                   |
-| `libs/`     | GLFW + GLAD (included) and any extra libraries    |
-| `docs/`     | Report, screenshots, notes                        |
+**[Download for Windows or Mac](https://github.com/Eyadzein32/computer-graphics-project/releases/latest)**
 
-Build output (`build/`, `.vs/`, `x64/`, `Debug/`, `Release/`, `.exe`) is ignored and never pushed.
+| Main menu | Opening story |
+| --- | --- |
+| ![Main menu with Start, Sound and Exit](docs/menu.jpg) | ![Steve facing the raiders outside his house](docs/story.jpg) |
 
-## Build and run
+## How to play
 
-**Visual Studio 2022 (Windows):**
-1. Install Visual Studio 2022 with the **"Desktop development with C++"** workload (it includes CMake).
-2. **File → Open → Folder...** and pick this repo folder.
-3. Wait for "CMake generation finished" (GLFW and GLAD are already in `libs/`, no internet or Git needed).
-4. Pick **ComputerGraphicsProject.exe** in the green Run dropdown and press **F5**.
+1. Click one or more lanes, then a card at the top, to place a defender.
+2. Defeated enemies drop emeralds. Walk a defender into them to collect, then spend them on more defenders.
+3. Clear all three waves to win. If one enemy reaches your base, you lose.
 
-If it builds and runs you'll see a window saying **"Setup OK"** with sand lanes you can hover/click. That means GLFW, GLAD, shaders, textures and text all work. Replace the demo in `update()` / `render()` in `src/main.cpp` with the game.
+| Control | Action |
+| --- | --- |
+| Left click | Select or deselect a lane, pick a card |
+| <kbd>W</kbd> / <kbd>↑</kbd> | Defenders in the selected lanes jump, to dodge low shots |
+| <kbd>S</kbd> / <kbd>↓</kbd> | Defenders in the selected lanes duck, to dodge high shots |
+| <kbd>Esc</kbd> | Pause |
+| <kbd>Space</kbd> | Skip the story |
 
-**Command line (any OS):**
-```bash
-cmake -S . -B build
-cmake --build build
-./build/ComputerGraphicsProject      # Windows: build\Debug\ComputerGraphicsProject.exe
-```
+### Defenders
 
-## What's already set up
+You start with 30 emeralds, enough for three melee fighters.
 
-The drawing code follows the learnopengl.com "Getting Started" chapters (VAO/VBO/EBO, shaders + uniforms, textures, GLM transformations, orthographic projection).
+| Defender | Cost | Health | What it does |
+| --- | --- | --- | --- |
+| Melee | 10 | 5 | Walks forward and swings a sword |
+| Ranged | 20 | 5 | Walks forward and throws potions |
+| Golem | 30 | 7 | Stands still and blocks the lane |
 
-| File | What it gives you |
-|------|-------------------|
-| `src/main.cpp` | Window (1280x720, OpenGL 4.3 core like the labs), `processInput` / `update(deltaTime)` / `render`, game states and menus |
-| `include/renderer.h` | Shape VAOs (rectangle with EBO, circle, triangle, polygon) + one shader. Functions: `drawRect`, `drawGradientRect`, `drawRectOutline`, `drawCircle`, `drawEllipse`, `drawTriangle`, `drawPolygon`, `drawLine`, `drawRoundRect`, `drawTexturedRect`, `drawText`, `drawTextShadow` |
-| | Hierarchical models: every shape also takes a parent `glm::mat4` (build it with `glm::translate / glm::rotate / glm::scale`) |
-| | Effects as shader uniforms: `setTint(red, amount)` (damage), `setGrayscale(true)` (locked cards), `setCamera(view)` |
-| | `loadTexture(path)` (learnopengl + `stb_image.h` from the lab template) for image assets |
-| `include/shader.h` | `Shader` class from the learnopengl Shaders chapter (takes code strings instead of file paths) |
-| `include/menus.h` | `Button`, `isMouseOver`, `isClicked`, `drawButton`, `drawMenuPanel` for the menus |
-| `include/font_data.h` | **Temporary** built-in font until the font asset is added |
-| `include/stb_image.h` | Image loader from the lab template (used by `loadTexture`) |
-| `libs/` | GLFW, GLAD and GLM, included so it builds offline |
+### Enemies
 
-**Coordinates:** 1280 x 720, origin **bottom-left**, y goes **up**. `mousePos` is already converted to these coordinates.
+| Enemy | Appears from | Health | Damage | How to beat it |
+| --- | --- | --- | --- | --- |
+| Skeleton | Wave 1 | 5 | 1 | Shoots high, so duck |
+| Spider | Wave 2 | 5 | 1 | Shoots low, so jump |
+| Ravager | Wave 3 | 7 | 2 | Charges in close, and moves faster than the others |
 
-**Submission note:** the course only accepts `.h/.cpp` files, so keep shaders as strings in code and don't rely on image/sound files. The code compiles as one `main.cpp` + headers and uses `#include <glad/glad.h>` like the lab templates, so it also drops straight into the lab Visual Studio template (copy `src/main.cpp` and `include/*.h` next to the template's `main.cpp`).
+## How it's built
 
-The full requirements checklist from the project PDF is in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+Everything on screen goes through a small renderer we wrote on OpenGL 4.3, following the structure taught on [learnopengl.com](https://learnopengl.com).
 
-## Where to add code
+| File | Role |
+| --- | --- |
+| [`src/main.cpp`](src/main.cpp) | Window, input, game loop, waves, collisions and menus |
+| [`include/renderer.h`](include/renderer.h) | Shapes, gradients, textures and text, drawn with one shader |
+| [`include/players.h`](include/players.h), [`include/enemies.h`](include/enemies.h) | Characters: movement, attacks, health |
+| [`include/cards.h`](include/cards.h) | Defender cards that lock and unlock with your emeralds |
+| [`include/cutscene.h`](include/cutscene.h) | The animated opening, with speech bubbles and voice lines |
+| [`include/sound.h`](include/sound.h) | Music and sound effects |
+| [`packaging/`](packaging) | Builds the Windows installer and the Mac app |
 
-- New `.cpp` files in `src/` are picked up automatically (re-run CMake / save CMakeLists.txt in VS).
-- Load assets using the `ASSET_DIR` path, e.g. `std::string(ASSET_DIR) + "textures/wood.png"`.
+- **Parented models:** any shape can hang off a parent transform, so a character and its weapon move together.
+- **Shader effects:** characters turn redder as they lose health, and cards you can't afford go grey.
 
-## First-time setup (each teammate)
+**Libraries:** GLFW, GLAD, GLM, stb_image, irrKlang (miniaudio in the downloads)
 
-1. Accept the GitHub invite email.
-2. Install [Git](https://git-scm.com/downloads) and [Git LFS](https://git-lfs.com), then run once:
-   ```bash
-   git lfs install
-   ```
-3. Clone the repo:
-   ```bash
-   git clone https://github.com/Eyadzein/computer-graphics-project.git
-   ```
+## Build it yourself
 
-Prefer clicking to typing? [GitHub Desktop](https://desktop.github.com) does all of this with buttons and handles LFS automatically.
+You need Windows and Visual Studio 2022 with the **Desktop development with C++** workload. The libraries are in [`libs/`](libs), so nothing else has to be installed.
 
-## Daily workflow
+1. In Visual Studio, choose **File → Open → Folder** and pick this repository.
+2. Wait for CMake to finish.
+3. Choose **ComputerGraphicsProject.exe** in the Run menu and press <kbd>F5</kbd>.
 
-```bash
-git pull                      # 1. ALWAYS get the latest before you start
-# ...work...
-git add .
-git commit -m "Add lighting shader"   # 2. short message saying what you changed
-git push                      # 3. share it with the team
-```
+The Windows and Mac downloads are built by the [release workflow](.github/workflows/release.yml).
 
-## Team rules
+## Credits
 
-- **Pull before you start, push when you finish.** Avoids most conflicts.
-- **Tell the group chat before editing a file someone else is working on.**
-- **Big assets** (textures, models, `.blend`, video) are stored with Git LFS automatically, so just add them to `assets/` as normal.
-- **Bigger features:** work on a branch (`git checkout -b feature/camera`) and open a Pull Request so someone can review before merging into `main`.
-- Don't commit build folders or `.exe` files (the `.gitignore` already blocks them).
+A team project for Computer Graphics (DMET 502) at the German University in Cairo, Winter 2026. See the [contributors](https://github.com/Eyadzein32/computer-graphics-project/graphs/contributors).
 
-## Code style rule
-
-All code follows the **course labs** first, and **learnopengl.com** for anything the labs don't cover
-(same function names and structure: `processInput(window)`, `framebufferSizeCallback`, `deltaTime / lastFrame`,
-`Shader` class, VAO/VBO/EBO, GLM `model / view / projection`).
-
-## Assets to add later
-
-| Asset | Where it goes | How it is loaded |
-|-------|---------------|------------------|
-| Ground / background / home base textures (png/jpg) | `assets/textures/` | `loadTexture()` in `renderer.h` (learnopengl Textures chapter) |
-| Font (.ttf) | `assets/fonts/` | learnopengl "Text Rendering" (FreeType); replaces the temporary `font_data.h` |
-| Sounds (bonus) | `assets/sounds/` | to be decided |
-
-Until then the game uses plain colours (and the temporary font) so everything still runs.
-Remember: only `.h/.cpp` files are submitted, so before submitting we must check how the assets reach the graders.
+Sound sources and licences are listed in [`assets/sounds/CREDITS.txt`](assets/sounds/CREDITS.txt). Minecraft and its characters belong to Mojang Studios; the theme is used here only for a non-commercial student project.
